@@ -1,13 +1,11 @@
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Any
 
 import pytest
 from infinity import inf
 
 from intervals import (
-    AbstractInterval,
     CharacterInterval,
     DecimalInterval,
     FloatInterval,
@@ -168,8 +166,8 @@ class TestIntervalInit:
     def test_hyphen_format(
         self,
         number_range: str,
-        lower: Any,
-        upper: Any,
+        lower: object,
+        upper: object,
     ) -> None:
         interval = IntInterval.from_string(number_range)
         assert interval.lower == lower
@@ -188,8 +186,8 @@ class TestIntervalInit:
     )
     def test_raises_exception_for_badly_constructed_range(
         self,
-        constructor: type[AbstractInterval],
-        number_range: Sequence[Any],
+        constructor: type[IntInterval] | type[CharacterInterval],
+        number_range: Sequence[object],
     ) -> None:
         with pytest.raises(RangeBoundsException):
             constructor(number_range)
@@ -210,7 +208,7 @@ class TestTypeGuessing:
     )
     def test_guesses_types(
         self,
-        number_range: Any,
+        number_range: object,
         expected_type: type[object],
     ) -> None:
         assert Interval(number_range).type == expected_type

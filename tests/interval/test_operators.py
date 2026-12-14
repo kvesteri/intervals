@@ -1,11 +1,9 @@
 from datetime import date
-from typing import Any
 
 import pytest
 from infinity import inf
 
 from intervals import (
-    AbstractInterval,
     DateInterval,
     FloatInterval,
     IllegalArgument,
@@ -104,7 +102,7 @@ class TestComparisonOperators:
     ))
     def test_contains_operator_for_inclusive_interval(
         self,
-        value: Any,
+        value: object,
     ) -> None:
         assert value in IntInterval([-1, 2])
 
@@ -115,7 +113,7 @@ class TestComparisonOperators:
     ))
     def test_contains_operator_for_non_inclusive_interval(
         self,
-        value: Any,
+        value: object,
     ) -> None:
         assert value not in IntInterval((-1, 2))
 
@@ -139,8 +137,8 @@ class TestComparisonOperators:
     ))
     def test_hash_operator_with_interval_attributes(
         self,
-        interval1: AbstractInterval,
-        interval2: AbstractInterval,
+        interval1: IntInterval,
+        interval2: IntInterval | FloatInterval,
         expected: bool,
     ) -> None:
         actual = (hash(interval1) == hash(interval2))
