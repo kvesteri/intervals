@@ -4,6 +4,8 @@ target-version = "py37"
 line-length = 79
 
 [lint]
+# Also run the selected families' preview (not yet stable) rules.
+preview = true
 # Import sorting is left to isort (see .isort.cfg), so "I" is not selected.
 select = [
     "E",   # pycodestyle errors
