@@ -1,3 +1,5 @@
+from typing import Any, List
+
 from pytest import mark
 
 from intervals import IntInterval
@@ -10,7 +12,12 @@ class TestArithmeticOperators(object):
         (1, IntInterval([1, 3]), [2, 4]),
         ([1, 2], IntInterval([1, 2]), [2, 4])
     ))
-    def test_add_operator(self, first, second, result):
+    def test_add_operator(
+        self,
+        first: Any,
+        second: Any,
+        result: List[int]
+    ) -> None:
         assert first + second == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
@@ -18,15 +25,20 @@ class TestArithmeticOperators(object):
         (IntInterval([1, 3]), 1, [0, 2]),
         (1, IntInterval([1, 3]), [-2, 0])
     ))
-    def test_sub_operator(self, first, second, result):
+    def test_sub_operator(
+        self,
+        first: Any,
+        second: Any,
+        result: List[int]
+    ) -> None:
         assert first - second == IntInterval(result)
 
-    def test_isub_operator(self):
+    def test_isub_operator(self) -> None:
         range_ = IntInterval([1, 3])
         range_ -= IntInterval([1, 2])
         assert range_ == IntInterval([-1, 2])
 
-    def test_iadd_operator(self):
+    def test_iadd_operator(self) -> None:
         range_ = IntInterval([1, 2])
         range_ += IntInterval([1, 2])
         assert range_ == IntInterval([2, 4])
@@ -37,26 +49,26 @@ class TestArithmeticFunctions(object):
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [-2, 1])
     ))
-    def test_glb(self, first, second, result):
+    def test_glb(self, first: Any, second: Any, result: List[int]) -> None:
         assert first.glb(second) == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 3]),
         (IntInterval([-2, 2]), 1, [1, 2])
     ))
-    def test_lub(self, first, second, result):
+    def test_lub(self, first: Any, second: Any, result: List[int]) -> None:
         assert first.lub(second) == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [1, 1])
     ))
-    def test_inf(self, first, second, result):
+    def test_inf(self, first: Any, second: Any, result: List[int]) -> None:
         assert first.inf(second) == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 3]),
         (IntInterval([-2, 2]), 1, [-2, 2])
     ))
-    def test_sup(self, first, second, result):
+    def test_sup(self, first: Any, second: Any, result: List[int]) -> None:
         assert first.sup(second) == IntInterval(result)

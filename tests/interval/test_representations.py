@@ -10,5 +10,5 @@ from intervals import IntInterval
     (IntInterval.from_string('(1, 5]'), '2 - 5'),
     (IntInterval.from_string('[1,]'), '1 -')
 ))
-def test_hyphenized(interval, string):
+def test_hyphenized(interval: IntInterval, string: str) -> None:
     assert interval.hyphenized == string

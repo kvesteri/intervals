@@ -468,19 +468,19 @@ class AbstractInterval(object):
 
     @coerce_interval
     def __gt__(self, other: Any) -> bool:
-        return self.lower > other.lower and self.upper > other.upper
+        return bool(self.lower > other.lower and self.upper > other.upper)
 
     @coerce_interval
     def __lt__(self, other: Any) -> bool:
-        return self.lower < other.lower and self.upper < other.upper
+        return bool(self.lower < other.lower and self.upper < other.upper)
 
     @coerce_interval
     def __ge__(self, other: Any) -> bool:
-        return self == other or self > other
+        return bool(self == other or self > other)
 
     @coerce_interval
     def __le__(self, other: Any) -> bool:
-        return self == other or self < other
+        return bool(self == other or self < other)
 
     @coerce_interval
     def __contains__(self, other: Any) -> bool:
@@ -495,7 +495,7 @@ class AbstractInterval(object):
             if self.upper_inc or (not self.upper_inc and not other.upper_inc)
             else operator.gt
         )
-        return (
+        return bool(
             lower_op(self.lower, other.lower) and
             upper_op(self.upper, other.upper)
         )
@@ -530,7 +530,7 @@ class AbstractInterval(object):
         An interval is considered degenerate if it only contains one item or
         if it is empty.
         """
-        return self.upper == self.lower
+        return bool(self.upper == self.lower)
 
     @property
     def empty(self) -> bool:
@@ -638,7 +638,7 @@ class AbstractInterval(object):
 
         :param other: AbstractInterval instance
         """
-        return self & other
+        return self.__and__(other)
 
     @coerce_interval
     def sup(self: IntervalT, other: Any) -> IntervalT:
@@ -647,7 +647,7 @@ class AbstractInterval(object):
 
         :param other: AbstractInterval instance
         """
-        return self | other
+        return self.__or__(other)
 
     @coerce_interval
     def __rsub__(self: IntervalT, other: Any) -> IntervalT:
@@ -784,7 +784,7 @@ class IntInterval(NumberInterval):
                 'Only intervals containing single point can be coerced to'
                 ' integers'
             )
-        return self.lower
+        return int(self.lower)
 
 
 class DateInterval(AbstractInterval):

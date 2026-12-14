@@ -1,6 +1,6 @@
 from pytest import mark
 
-from intervals import DecimalInterval, IntInterval
+from intervals import AbstractInterval, DecimalInterval, IntInterval
 
 
 @mark.parametrize(
@@ -34,5 +34,9 @@ from intervals import DecimalInterval, IntInterval
         )
     )
 )
-def test_is_connected(interval1, interval2, result):
+def test_is_connected(
+    interval1: AbstractInterval,
+    interval2: AbstractInterval,
+    result: bool
+) -> None:
     assert interval1.is_connected(interval2) is result
