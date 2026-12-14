@@ -34,6 +34,8 @@ Unreleased
 - Fixed equal discrete intervals, such as ``IntInterval([1, 4])`` and ``IntInterval('[1, 5)')``, having different hashes
 - ``canonicalize()`` no longer changes the inclusiveness of infinite bounds, which changed whether the interval held infinity. As a result, intervals that differ only in whether they hold infinity are no longer equal: ``IntInterval([1, inf]) != IntInterval.at_least(1)`` (#37)
 - ``DateInterval.from_string()`` and ``DateTimeInterval.from_string()`` now parse ISO 8601 bounds, such as ``'[2000-01-01, 2000-02-01)'``; before they always raised ``TypeError`` (#45)
+- Made ``value in interval`` about 25 times faster when ``value`` is of the interval's bound type, by comparing it with the bounds instead of building an interval from it (#32)
+- Fixed ``'c' in CharacterInterval(['b', 'm'])`` raising ``TypeError``
 
 
 0.9.1 (2020-12-31)

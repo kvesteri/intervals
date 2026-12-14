@@ -674,9 +674,43 @@ class AbstractInterval[T: Comparable, D]:
         """Return whether the intervals are equal or this one is less."""
         return bool(self == other or self < other)
 
+    def __contains__(self, other: object) -> bool:
+        """
+        Return whether ``other`` lies within this interval.
+
+        ``other`` can be a value, an interval, or anything an interval can be
+        built from:
+
+            >>> 3 in IntInterval([1, 5])
+            True
+            >>> IntInterval([2, 3]) in IntInterval([1, 5])
+            True
+
+        Returns:
+            ``True`` if every value of ``other`` is in this interval.
+
+        """
+        # A value of the bound type is compared with the bounds directly.
+        # Building an interval from it, as for other values, is about ten
+        # times slower and gives the same result (#32).
+        if isinstance(other, self.type) and not isinstance(
+            other, AbstractInterval,
+        ):
+            return self._contains_value(other)
+        return self._contains_interval(other)
+
+    def _contains_value(self, value: T) -> bool:
+        """Return whether ``value`` lies between the bounds."""
+        above_lower = (
+            self.lower <= value if self.lower_inc else self.lower < value
+        )
+        return above_lower and (
+            value <= self.upper if self.upper_inc else value < self.upper
+        )
+
     @coerce_interval
-    def __contains__(self, other: Self) -> bool:
-        """Return whether ``other`` lies within this interval."""
+    def _contains_interval(self, other: Self) -> bool:
+        """Return whether the interval ``other`` lies within this one."""
         lower_op = (
             operator.le
             if self.lower_inc or not other.lower_inc

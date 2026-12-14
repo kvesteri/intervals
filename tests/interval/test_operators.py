@@ -323,3 +323,49 @@ class TestEmptyIntervals:
         half_open = IntInterval.from_string('[1, 5)')
         assert closed == half_open
         assert hash(closed) == hash(half_open)
+
+
+class TestContainsValue:
+    @pytest.mark.parametrize(('value', 'interval', 'expected'), (
+        (3, IntInterval([1, 5]), True),
+        (1, IntInterval((1, 5)), False),
+        (5, IntInterval.from_string('[1, 5]'), True),
+        (6, IntInterval.at_least(3), True),
+        (2, IntInterval.at_least(3), False),
+        (2.5, FloatInterval((2.5, 3)), False),
+        (2.5, FloatInterval.from_string('[2.5, 3)'), True),
+        (date(2000, 1, 1), DateInterval.less_than(date(2000, 1, 2)), True),
+        # Strings in a CharacterInterval used to raise TypeError.
+        ('c', CharacterInterval(['b', 'm']), True),
+        ('m', CharacterInterval(('b', 'm')), False),
+        ('z', CharacterInterval(['b', 'm']), False),
+    ))
+    def test_value_in_interval(
+        self,
+        value: object,
+        interval: (
+            IntInterval | FloatInterval | DateInterval | CharacterInterval
+        ),
+        expected: bool,
+    ) -> None:
+        assert (value in interval) is expected
+
+    def test_value_of_bound_type_builds_no_interval(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Regression test for #32: `in` built an interval from the value,
+        # which made it about 25 times slower than comparing the bounds.
+        interval = IntInterval([2000, 2500])
+
+        def fail(*args: object, **kwargs: object) -> None:
+            pytest.fail(f'built an interval: {args}, {kwargs}')
+
+        monkeypatch.setattr(IntInterval, '__init__', fail)
+        assert 2222 in interval
+        assert 1999 not in interval
+
+    def test_other_values_are_still_coerced(self) -> None:
+        assert 2.0 in IntInterval([1, 3])
+        assert IntInterval([2, 3]) in IntInterval([1, 3])
+        assert [2, 3] in IntInterval([1, 3])
