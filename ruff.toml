@@ -23,45 +23,6 @@ ignore = [
     # summary of a multi-line docstring on its second line.
     "incorrect-blank-line-before-class-docstring",  # D203
     "multiline-docstring-summary-on-separate-line",  # D212
-    # To do: package cleanups.
-    "unnecessary-else-after-return",  # RET505
-    "duplicate-isinstance-call",  # SIM101
-    "suppressible-exception",  # SIM105
-    "if-with-identical-branches",  # SIM114
-    "manual-path-read",  # FURB101
-    "verbose-decimal-constructor",  # FURB157
-    "single-item-membership-test",  # FURB171
-    "compare-to-empty-string",  # PLC1901
-    "unnecessary-dunder-call",  # PLC2801
-    "unspecified-encoding",  # PLW1514
-    "redefined-for-or-with-target",  # PLW2901
-    "bad-dunder-method-name",  # PLW3201
-    "try-except-in-loop",  # PERF203
-    "mutable-class-default",  # RUF012
-    "unclear-boolean-precedence",  # RUF021
-    "unsorted-dunder-all",  # RUF022
-    "printf-string-formatting",  # UP031
-    "class-method-receiver-not-named-cls",  # N804
-    "exception-class-without-error-suffix",  # N818
-    "cast-with-unquoted-type",  # TC006
-    "string-literal-in-exception",  # EM101
-    "raise-exception-with-message",  # TRY003
-    "boolean-annotated-positional-parameter",  # FBT001
-    "boolean-positional-parameter-default",  # FBT002
-    "boolean-positional-value-in-call",  # FBT003
-    "os-path-abspath",  # PTH100
-    "os-path-join",  # PTH118
-    "os-path-dirname",  # PTH120
-    "builtin-open",  # PTH123
-    "unannotated-parameter",  # ANN001
-    "missing-return-annotation-for-public-function",  # ANN201
-    "too-many-public-methods",  # PLR0904
-    "too-many-boolean-expressions",  # PLR0916
-    "redefined-parameter-from-local",  # PLR1704
-    "repeated-equality-comparison",  # PLR1714
-    "magic-value-comparison",  # PLR2004
-    "unused-self",  # PLR6301
-    "unnecessary-literal-set",  # C405
     # To do: typing rules.
     "custom-type-var-for-self",  # PYI019
     "any-eq-ne-annotation",  # PYI032

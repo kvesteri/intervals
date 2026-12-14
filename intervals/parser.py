@@ -5,6 +5,9 @@ from .exc import IntervalException
 
 ParsedBounds = tuple[Any, Any, bool, bool]
 
+# '-3 - -1' splits on '-' into four parts: ['', '3', '', '1'].
+_MAX_HYPHEN_PARTS = 4
+
 
 def strip(a: str) -> str:
     return a.strip()
@@ -14,12 +17,10 @@ class IntervalStringParser:
     def parse_string(self, value: str) -> tuple[list[str], bool, bool]:
         if ',' not in value:
             return self.parse_hyphen_range(value)
-        else:
-            return self.parse_bounded_range(value)
+        return self.parse_bounded_range(value)
 
-    def parse_bounded_range(
-        self, value: str,
-    ) -> tuple[list[str], bool, bool]:
+    @staticmethod
+    def parse_bounded_range(value: str) -> tuple[list[str], bool, bool]:
         values = value.strip()[1:-1].split(',')
         lower, upper = map(strip, values)
         return (
@@ -28,58 +29,56 @@ class IntervalStringParser:
             value[-1] == ']',
         )
 
-    def parse_hyphen_range(
-        self, value: str,
-    ) -> tuple[list[str], bool, bool]:
+    @staticmethod
+    def parse_hyphen_range(value: str) -> tuple[list[str], bool, bool]:
         """
         Parse hyphen ranges such as: 2 - 5, -2 - -1, -3 - 5
         """
-        values = value.strip().split('-')
-        values = list(map(strip, values))
-        if len(values) == 1:
-            lower = upper = value.strip()
-        elif len(values) == 2:
-            lower, upper = values
-            if lower == '':
+        parts = [strip(part) for part in value.strip().split('-')]
+        match parts:
+            case [single]:
+                lower = upper = single
+            case ['', number]:
                 # Parse range such as '-3'
-                upper = '-' + upper
-                lower = upper
-        else:
-            if len(values) > 4:
-                raise IntervalException(
-                    'Unknown interval format given.',
-                )
-            values_copy: list[str] = []
-            for key, value in enumerate(values):
-                if value != '':
-                    try:
-                        if values[key - 1] == '':
-                            value = '-' + value
-                    except IndexError:
-                        pass
-                    values_copy.append(value)
-            lower, upper = values_copy
+                lower = upper = '-' + number
+            case [lower, upper]:
+                pass
+            case _ if len(parts) > _MAX_HYPHEN_PARTS:
+                msg = 'Unknown interval format given.'
+                raise IntervalException(msg)
+            case _:
+                # Put back the minus signs that split() separated from
+                # negative numbers, as in '-2 - -1'.
+                numbers = [
+                    part if parts[key - 1] else '-' + part
+                    for key, part in enumerate(parts)
+                    if part
+                ]
+                lower, upper = numbers
 
         return [lower, upper], True, True
 
 
 class IntervalParser:
-    def parse_object(self, obj: Any) -> ParsedBounds:
+    @staticmethod
+    def parse_object(obj: Any) -> ParsedBounds:
         return obj.lower, obj.upper, obj.lower_inc, obj.upper_inc
 
-    def parse_sequence(self, seq: Sequence[Any]) -> ParsedBounds:
+    @staticmethod
+    def parse_sequence(seq: Sequence[Any]) -> ParsedBounds:
         lower, upper = seq
         if isinstance(seq, tuple):
             return lower, upper, False, False
-        else:
-            return lower, upper, True, True
+        return lower, upper, True, True
 
-    def parse_single_value(self, value: Any) -> ParsedBounds:
+    @staticmethod
+    def parse_single_value(value: Any) -> ParsedBounds:
         return value, value, True, True
 
     def __call__(
         self,
         bounds: Any,
+        *,
         lower_inc: bool | None = None,
         upper_inc: bool | None = None,
     ) -> list[Any]:

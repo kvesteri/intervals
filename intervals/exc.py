@@ -1,6 +1,8 @@
 from typing import Any
 
 
+# Renaming to an `Error` suffix would break the public API.
+# ruff: ignore[exception-class-without-error-suffix]
 class IntervalException(Exception):
     pass
 
@@ -8,10 +10,7 @@ class IntervalException(Exception):
 class RangeBoundsException(IntervalException):
     def __init__(self, min_value: Any, max_value: Any) -> None:
         super().__init__(
-            'Min value %s is bigger than max value %s.' % (
-                min_value,
-                max_value,
-            ),
+            f'Min value {min_value} is bigger than max value {max_value}.',
         )
 
 

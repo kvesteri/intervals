@@ -4,18 +4,17 @@ intervals
 
 Python tools for handling intervals (ranges of comparable objects).
 """
-import os
 import re
+from pathlib import Path
 
 from setuptools import setup
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = Path(__file__).resolve().parent
 
 
-def get_version():
-    filename = os.path.join(HERE, 'intervals', '__init__.py')
-    with open(filename) as f:
-        contents = f.read()
+def get_version() -> str:
+    init = HERE / 'intervals' / '__init__.py'
+    contents = init.read_text(encoding='utf-8')
     pattern = r"^__version__ = '(.*?)'$"
     return re.search(pattern, contents, re.MULTILINE).group(1)
 

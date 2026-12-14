@@ -17,6 +17,8 @@ Unreleased
 - Enabled ruff's preview rules
 - Enabled every relevant ruff rule
 - Replaced isort and flake8 with ruff
+- Fixed the ``IntInterval`` and ``CharacterInterval`` coercion error messages, which contained a literal ``%s``
+- Removed the Python 2 ``__nonzero__`` method
 
 
 0.9.1 (2020-12-31)

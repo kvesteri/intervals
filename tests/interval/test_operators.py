@@ -139,13 +139,15 @@ class TestComparisonOperators:
         interval2: AbstractInterval,
         expected: bool,
     ) -> None:
-        actual = (interval1.__hash__() == interval2.__hash__())
+        actual = (hash(interval1) == hash(interval2))
         assert actual == expected
 
     @pytest.mark.parametrize(('contains_check', 'expected'), (
         (IntInterval([0, 2]) in {IntInterval([0, 2]): ''}, True),
         (IntInterval([0, 2]) in {IntInterval((0, 2)): ''}, False),
-        (IntInterval([0, 2]) in set([IntInterval([0, 2])]), True),
+        # A set on purpose: this tests hashing.
+        # ruff: ignore[single-item-membership-test]
+        (IntInterval([0, 2]) in {IntInterval([0, 2])}, True),
     ))
     def test_hash_operator_with_collections(
         self,
