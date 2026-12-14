@@ -203,6 +203,8 @@ class TestBinaryOperators:
         ('[2, 2)', '[2, 2)', IntInterval.from_string('[2, 2)')),
         ('(2, 3)', '[3, 4]', IntInterval.from_string('[3, 3)')),
         ('[2, 3]', '(3, 4)', IntInterval.from_string('(3, 3]')),
+        # No integer lies between them, so they meet in an empty range (#44).
+        ('(2, 3]', '[4, 40]', IntInterval.from_string('[4, 4)')),
     ))
     def test_and_operator(
         self,
@@ -218,7 +220,6 @@ class TestBinaryOperators:
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
         ('[2, 2]', '[5, 7)'),
-        ('(2, 3]', '[4, 40]'),
         ('(2, 3)', '(3, 4)'),
     ))
     def test_and_operator_with_illegal_arguments(
@@ -234,7 +235,6 @@ class TestBinaryOperators:
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
         ('[2, 2]', '[5, 7)'),
-        ('(2, 3]', '[4, 40]'),
         ('(2, 3)', '(3, 4)'),
     ))
     def test_or_operator_with_illegal_arguments(
@@ -258,6 +258,8 @@ class TestBinaryOperators:
         ('[2, 2)', '[2, 2)', IntInterval.from_string('[2, 2)')),
         ('(2, 3)', '[3, 4]', IntInterval.from_string('(2, 4]')),
         ('[2, 3]', '(3, 4)', IntInterval.from_string('[2, 4)')),
+        # No integer lies between them, so they join up (#44).
+        ('(2, 3]', '[4, 40]', IntInterval.from_string('[3, 40]')),
     ))
     def test_or_operator(
         self,
