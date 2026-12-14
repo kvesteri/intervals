@@ -31,7 +31,7 @@ When both endpoints exist, the upper endpoint may not be less than the lower. Th
 
 * [a..a]: a singleton range (contains only one value)
 * [a..a), (a..a]: empty ranges
-* (a..a): invalid; an ``IllegalArgument`` exception will be thrown
+* (a..a): invalid; an ``IllegalArgumentError`` exception will be thrown
 
 
 .. code-block:: python

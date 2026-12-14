@@ -28,7 +28,7 @@ from typing import (
 
 from infinity import inf, Infinity, is_infinite
 
-from .exc import IllegalArgument, IntervalException, RangeBoundsException
+from .exc import IllegalArgumentError, IntervalError, RangeBoundsError
 from .parser import IntervalParser, IntervalStringParser
 
 if TYPE_CHECKING:
@@ -114,12 +114,8 @@ def canonicalize_upper[T: Comparable, D](
 
 def canonicalize[IntervalT: AbstractInterval[Any, Any]](
     interval: IntervalT,
-    # Public API: callers may pass lower_inc/upper_inc positionally.
-    # ruff: ignore[boolean-annotated-positional-parameter]
-    # ruff: ignore[boolean-positional-parameter-default]
+    *,
     lower_inc: bool = True,
-    # ruff: ignore[boolean-annotated-positional-parameter]
-    # ruff: ignore[boolean-positional-parameter-default]
     upper_inc: bool = False,
 ) -> IntervalT:
     """
@@ -157,18 +153,15 @@ def coerce_interval[S: AbstractInterval[Any, Any], R](
 ) -> Callable[[S, object], R]:
     """Make an operator method accept anything an interval can hold."""
     def wrapper(self: S, arg: object) -> R:
-        # `arg in (inf, -inf)` would call inf.__eq__ first, which behaves
-        # differently, so arg stays on the left of ==.
         if (
-            # ruff: ignore[repeated-equality-comparison]
             isinstance(arg, (list, tuple, self.type, type(self))) or
-            arg == inf or arg == -inf
+            is_infinite(arg)
         ):
             try:
                 if arg is not None:
                     arg = type(self)(arg)
                 return func(self, cast('S', arg))
-            except IntervalException:
+            except IntervalError:
                 return cast('R', NotImplemented)
         with contextlib.suppress(ValueError, TypeError, OverflowError):
             arg = type(self)(self.construct(arg))
@@ -178,7 +171,6 @@ def coerce_interval[S: AbstractInterval[Any, Any], R](
     return wrapper
 
 
-# ruff: ignore[too-many-public-methods]: the interval API is public.
 class AbstractInterval[T: Comparable, D]:
     """
     An interval between two comparable bounds.
@@ -197,10 +189,8 @@ class AbstractInterval[T: Comparable, D]:
     def __init__(
         self,
         bounds: object,
-        # Public API: callers may pass lower_inc/upper_inc positionally.
-        # ruff: ignore[boolean-annotated-positional-parameter]
+        *,
         lower_inc: bool | None = None,
-        # ruff: ignore[boolean-annotated-positional-parameter]
         upper_inc: bool | None = None,
         step: D | None = None,
     ) -> None:
@@ -257,8 +247,8 @@ class AbstractInterval[T: Comparable, D]:
 
         Raises:
             TypeError: If ``bounds`` is a string; use ``from_string``.
-            RangeBoundsException: If the lower bound is above the upper.
-            IllegalArgument: If the bounds are equal and both are open.
+            RangeBoundsError: If the lower bound is above the upper.
+            IllegalArgumentError: If the bounds are equal and both are open.
 
         """
         if isinstance(bounds, str):
@@ -280,7 +270,7 @@ class AbstractInterval[T: Comparable, D]:
         self.upper_inc: bool = parsed_upper_inc
 
         if self.lower > self.upper:
-            raise RangeBoundsException(
+            raise RangeBoundsError(
                 self.lower,
                 self.upper,
             )
@@ -293,7 +283,7 @@ class AbstractInterval[T: Comparable, D]:
                 'The bounds may be equal only if at least one of the bounds '
                 'is closed.'
             )
-            raise IllegalArgument(msg)
+            raise IllegalArgumentError(msg)
 
     @classmethod
     def open(
@@ -437,9 +427,11 @@ class AbstractInterval[T: Comparable, D]:
         step: D | None = None,
     ) -> Self:
         """Create an interval from a string, such as ``'[1, 5)'``."""
+        bounds, lower_inc, upper_inc = IntervalStringParser().parse_string(
+            bounds_string,
+        )
         return cls(
-            *IntervalStringParser().parse_string(bounds_string),
-            step=step,
+            bounds, lower_inc=lower_inc, upper_inc=upper_inc, step=step,
         )
 
     def copy_args(self, interval: AbstractInterval[T, D]) -> None:
@@ -452,9 +444,8 @@ class AbstractInterval[T: Comparable, D]:
 
     def coerce_value(self, value: object) -> object:
         """Convert a bound to ``type``; ``None`` and ``''`` mean unbounded."""
-        # `not value` would also catch 0.
-        # ruff: ignore[compare-to-empty-string]
-        if value is None or value == '':
+        # A plain `not value` would also catch 0.
+        if value is None or (isinstance(value, str) and not value):
             return None
         if is_infinite(value) or isinstance(value, self.type):
             return value
@@ -843,12 +834,12 @@ class AbstractInterval[T: Comparable, D]:
             The values in both intervals, as an interval of the same class.
 
         Raises:
-            IllegalArgument: If the intervals are not connected.
+            IllegalArgumentError: If the intervals are not connected.
 
         """
         if not self.is_connected(other):
             msg = 'Intersection is only supported for connected intervals.'
-            raise IllegalArgument(msg)
+            raise IllegalArgumentError(msg)
 
         lower = max(self.lower, other.lower)
         upper = min(self.upper, other.upper)
@@ -884,12 +875,12 @@ class AbstractInterval[T: Comparable, D]:
             The values in either interval, as an interval of the same class.
 
         Raises:
-            IllegalArgument: If the intervals are not connected.
+            IllegalArgumentError: If the intervals are not connected.
 
         """
         if not self.is_connected(other):
             msg = 'Union is not continuous.'
-            raise IllegalArgument(msg)
+            raise IllegalArgumentError(msg)
         lower = min(self.lower, other.lower)
         upper = max(self.upper, other.upper)
 
@@ -978,7 +969,7 @@ class IntInterval(NumberInterval[int, int]):
             ``obj`` as an int, or unchanged if it isn't a float or Decimal.
 
         Raises:
-            IntervalException: If ``obj`` has decimal places.
+            IntervalError: If ``obj`` has decimal places.
 
         """
         if isinstance(obj, (float, Decimal)):
@@ -987,7 +978,7 @@ class IntInterval(NumberInterval[int, int]):
                     f'Could not coerce {obj} to int. Decimal places would '
                     'be lost.'
                 )
-                raise IntervalException(msg)
+                raise IntervalError(msg)
             return int(obj)
         return obj
 
@@ -1072,12 +1063,12 @@ class CharacterInterval(AbstractInterval[str, None]):
             ``obj``, unchanged.
 
         Raises:
-            IntervalException: If ``obj`` is not a string.
+            IntervalError: If ``obj`` is not a string.
 
         """
         if not isinstance(obj, str):
             msg = f'Type {obj.__class__.__name__} is not a string.'
-            raise IntervalException(msg)
+            raise IntervalError(msg)
         return obj
 
 
@@ -1096,10 +1087,8 @@ class IntervalFactory:
     def __call__(
         self,
         bounds: object,
-        # Public API: callers may pass lower_inc/upper_inc positionally.
-        # ruff: ignore[boolean-annotated-positional-parameter]
+        *,
         lower_inc: bool | None = None,
-        # ruff: ignore[boolean-annotated-positional-parameter]
         upper_inc: bool | None = None,
         step: object = None,
     ) -> AbstractInterval[Any, Any]:
@@ -1111,7 +1100,7 @@ class IntervalFactory:
             accepts the bounds.
 
         Raises:
-            IntervalException: If no interval class accepts them.
+            IntervalError: If no interval class accepts them.
 
         """
         for interval_class in self.interval_classes:
@@ -1122,10 +1111,10 @@ class IntervalFactory:
                     upper_inc=upper_inc,
                     step=step,
                 )
-            except (IntervalException, TypeError):
+            except (IntervalError, TypeError):
                 pass
         msg = 'Could not initialize interval.'
-        raise IntervalException(msg)
+        raise IntervalError(msg)
 
     @classmethod
     def from_string(cls, value: str) -> AbstractInterval[Any, Any]:
@@ -1137,16 +1126,16 @@ class IntervalFactory:
             accepts the string.
 
         Raises:
-            IntervalException: If no interval class accepts it.
+            IntervalError: If no interval class accepts it.
 
         """
         for interval_class in cls.interval_classes:
             try:
                 return interval_class.from_string(value)
-            except (IntervalException, TypeError):
+            except (IntervalError, TypeError):
                 pass
         msg = 'Could not initialize interval.'
-        raise IntervalException(msg)
+        raise IntervalError(msg)
 
 
 Interval = IntervalFactory()

@@ -9,10 +9,10 @@ from intervals import (
     CharacterInterval,
     DecimalInterval,
     FloatInterval,
-    IllegalArgument,
+    IllegalArgumentError,
     Interval,
     IntInterval,
-    RangeBoundsException,
+    RangeBoundsError,
 )
 
 
@@ -27,7 +27,7 @@ class TestIntervalInit:
         ) in str(e)
 
     def test_invalid_argument(self) -> None:
-        with pytest.raises(IllegalArgument) as e:
+        with pytest.raises(IllegalArgumentError) as e:
             FloatInterval((0, 0))
         assert (
             'The bounds may be equal only if at least one of the bounds is '
@@ -189,7 +189,7 @@ class TestIntervalInit:
         constructor: type[IntInterval] | type[CharacterInterval],
         number_range: Sequence[object],
     ) -> None:
-        with pytest.raises(RangeBoundsException):
+        with pytest.raises(RangeBoundsError):
             constructor(number_range)
 
 

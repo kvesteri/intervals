@@ -1,3 +1,4 @@
+import operator
 from datetime import date
 
 import pytest
@@ -6,7 +7,7 @@ from infinity import inf
 from intervals import (
     DateInterval,
     FloatInterval,
-    IllegalArgument,
+    IllegalArgumentError,
     IntInterval,
 )
 
@@ -24,9 +25,8 @@ class TestComparisonOperators:
             DateInterval([date(2011, 1, 1), date(2011, 1, 1)]),
             False,
         ),
-        # Comparing to None on purpose, to test __eq__.
-        # ruff: ignore[none-comparison]
-        (IntInterval.from_string('(,)') == None, False),
+        # operator.eq, because `== None` reads as a mistake.
+        (operator.eq(IntInterval.from_string('(,)'), None), False),
         (
             DateInterval([date(2000, 1, 1), date(2001, 1, 1)]) ==
             -12312321312312312312123123,
@@ -43,9 +43,7 @@ class TestComparisonOperators:
         (IntInterval([3, 3]) != 3, False),
         (IntInterval([3, 3]) != 5, True),
         (IntInterval([3, 3]) != 'something', True),
-        # Comparing to None on purpose, to test __ne__.
-        # ruff: ignore[none-comparison]
-        (IntInterval.from_string('(,)') != None, True),
+        (operator.ne(IntInterval.from_string('(,)'), None), True),
     ))
     def test_ne_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
@@ -147,9 +145,10 @@ class TestComparisonOperators:
     @pytest.mark.parametrize(('contains_check', 'expected'), (
         (IntInterval([0, 2]) in {IntInterval([0, 2]): ''}, True),
         (IntInterval([0, 2]) in {IntInterval((0, 2)): ''}, False),
-        # A set on purpose: this tests hashing.
-        # ruff: ignore[single-item-membership-test]
-        (IntInterval([0, 2]) in {IntInterval([0, 2])}, True),
+        (
+            IntInterval([0, 2]) in {IntInterval([0, 2]), IntInterval([5, 6])},
+            True,
+        ),
     ))
     def test_hash_operator_with_collections(
         self,
@@ -206,7 +205,7 @@ class TestBinaryOperators:
         interval1: str,
         interval2: str,
     ) -> None:
-        with pytest.raises(IllegalArgument):
+        with pytest.raises(IllegalArgumentError):
             (
                 IntInterval.from_string(interval1) &
                 IntInterval.from_string(interval2)
@@ -222,7 +221,7 @@ class TestBinaryOperators:
         interval1: str,
         interval2: str,
     ) -> None:
-        with pytest.raises(IllegalArgument):
+        with pytest.raises(IllegalArgumentError):
             (
                 IntInterval.from_string(interval1) |
                 IntInterval.from_string(interval2)

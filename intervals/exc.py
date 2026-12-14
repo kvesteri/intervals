@@ -1,13 +1,11 @@
 """Exceptions raised by intervals."""
 
 
-# Renaming to an `Error` suffix would break the public API.
-# ruff: ignore[exception-class-without-error-suffix]
-class IntervalException(Exception):
+class IntervalError(Exception):
     """Base class for interval errors."""
 
 
-class RangeBoundsException(IntervalException):
+class RangeBoundsError(IntervalError):
     """The lower bound is greater than the upper bound."""
 
     def __init__(self, min_value: object, max_value: object) -> None:
@@ -17,9 +15,15 @@ class RangeBoundsException(IntervalException):
         )
 
 
-class IllegalArgument(IntervalException):
+class IllegalArgumentError(IntervalError):
     """An argument isn't valid for the operation."""
 
     def __init__(self, message: str) -> None:
         """Store ``message``."""
-        super(IntervalException, self).__init__(message)
+        super(IntervalError, self).__init__(message)
+
+
+# The old names, kept for backwards compatibility.
+IntervalException = IntervalError
+RangeBoundsException = RangeBoundsError
+IllegalArgument = IllegalArgumentError
