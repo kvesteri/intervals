@@ -164,6 +164,18 @@ def _pick_bound[B](
     return first if first_wins(first[0], second[0]) else second
 
 
+def _bounds_connected(
+    first: AbstractInterval[Any, Any],
+    second: AbstractInterval[Any, Any],
+) -> bool:
+    """Return whether the bounds of two intervals overlap or meet."""
+    return (first.upper > second.lower and second.upper > first.lower) or (
+        first.upper == second.lower and (first.upper_inc or second.lower_inc)
+    ) or (
+        first.lower == second.upper and (first.lower_inc or second.upper_inc)
+    )
+
+
 def coerce_interval[S: AbstractInterval[Any, Any], R](
     func: Callable[[S, S], R],
 ) -> Callable[[S, object], R]:
@@ -916,6 +928,12 @@ class AbstractInterval[T: Comparable, D]:
         else:
             upper_inc = self.upper_inc and other.upper_inc
 
+        if lower > upper:
+            # Discrete intervals with nothing between them, such as [1, 2]
+            # and [3, 5], are connected but their bounds cross. In canonical
+            # form, [1, 3) and [3, 6), they meet in the empty range [3, 3).
+            return canonicalize(self) & canonicalize(other)
+
         return self.__class__(
             [lower, upper],
             lower_inc=lower_inc,
@@ -975,15 +993,23 @@ class AbstractInterval[T: Comparable, D]:
           [3, 3)
         * [1, 3) and (3, 5) are not connected
 
+        Discrete intervals are compared in canonical form, so integer
+        intervals with no integer between them are connected:
+
+            >>> IntInterval.from_string('(1, 2]').is_connected(
+            ...     IntInterval([3, 5]),
+            ... )
+            True
+
         Returns:
             ``True`` if the intervals are connected.
 
         """
-        return (self.upper > other.lower and other.upper > self.lower) or (
-            self.upper == other.lower and (self.upper_inc or other.lower_inc)
-        ) or (
-            self.lower == other.upper and (self.lower_inc or other.upper_inc)
-        )
+        if self.discrete and other.discrete:
+            # (1, 2] and [3, 5] become [2, 3) and [3, 6), which share the
+            # empty range [3, 3).
+            return _bounds_connected(canonicalize(self), canonicalize(other))
+        return _bounds_connected(self, other)
 
 
 class NumberInterval[T: Comparable, D](AbstractInterval[T, D]):
