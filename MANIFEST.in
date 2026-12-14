@@ -3,3 +3,4 @@ include LICENSE
 include CHANGES.rst
 recursive-include tests *
 recursive-exclude tests *.pyc
+include intervals/py.typed

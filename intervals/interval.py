@@ -11,18 +11,22 @@ import operator
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
+from typing import Any, Callable, cast, Optional, Tuple, Type, TypeVar
 
 from infinity import inf, is_infinite
 
 from .exc import IllegalArgument, IntervalException, RangeBoundsException
 from .parser import IntervalParser, IntervalStringParser
 
+IntervalT = TypeVar('IntervalT', bound='AbstractInterval')
+F = TypeVar('F', bound=Callable[..., Any])
 
-def is_number(number):
+
+def is_number(number: Any) -> bool:
     return isinstance(number, (float, int, Decimal))
 
 
-def py2round(value):
+def py2round(value: Any) -> float:
     """Round values as in Python 2, for Python 3 compatibility.
 
     All x.5 values are rounded away from zero.
@@ -40,7 +44,10 @@ def py2round(value):
         return float(ceil(float(value)-0.5))
 
 
-def canonicalize_lower(interval, inc=True):
+def canonicalize_lower(
+    interval: 'AbstractInterval',
+    inc: bool = True
+) -> Tuple[Any, bool]:
     if not interval.lower_inc and inc:
         return interval.lower + interval.step, True
     elif not inc and interval.lower_inc:
@@ -49,7 +56,10 @@ def canonicalize_lower(interval, inc=True):
         return interval.lower, interval.lower_inc
 
 
-def canonicalize_upper(interval, inc=False):
+def canonicalize_upper(
+    interval: 'AbstractInterval',
+    inc: bool = False
+) -> Tuple[Any, bool]:
     if not interval.upper_inc and inc:
         return interval.upper - interval.step, True
     elif not inc and interval.upper_inc:
@@ -58,7 +68,11 @@ def canonicalize_upper(interval, inc=False):
         return interval.upper, interval.upper_inc
 
 
-def canonicalize(interval, lower_inc=True, upper_inc=False):
+def canonicalize(
+    interval: IntervalT,
+    lower_inc: bool = True,
+    upper_inc: bool = False
+) -> IntervalT:
     """
     Convert equivalent discrete intervals to different representations.
     """
@@ -78,8 +92,8 @@ def canonicalize(interval, lower_inc=True, upper_inc=False):
     )
 
 
-def coerce_interval(func):
-    def wrapper(self, arg):
+def coerce_interval(func: F) -> F:
+    def wrapper(self: Any, arg: Any) -> Any:
         if (
             isinstance(arg, list) or
             isinstance(arg, tuple) or
@@ -98,21 +112,21 @@ def coerce_interval(func):
         except (ValueError, TypeError, OverflowError):
             pass
         return func(self, arg)
-    return wrapper
+    return cast(F, wrapper)
 
 
 class AbstractInterval(object):
-    step = None
-    type = None
+    step = None  # type: Any
+    type = None  # type: Any
     parser = IntervalParser()
 
     def __init__(
         self,
-        bounds,
-        lower_inc=None,
-        upper_inc=None,
-        step=None
-    ):
+        bounds: Any,
+        lower_inc: Optional[bool] = None,
+        upper_inc: Optional[bool] = None,
+        step: Any = None
+    ) -> None:
         """
         Parse given args and assign lower and upper bound for this number
         range.
@@ -195,7 +209,12 @@ class AbstractInterval(object):
             )
 
     @classmethod
-    def open(cls, lower_bound, upper_bound, **kwargs):
+    def open(
+        cls: Type[IntervalT],
+        lower_bound: Any,
+        upper_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=False,
@@ -204,7 +223,12 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def closed(cls, lower_bound, upper_bound, **kwargs):
+    def closed(
+        cls: Type[IntervalT],
+        lower_bound: Any,
+        upper_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=True,
@@ -213,7 +237,12 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def open_closed(cls, lower_bound, upper_bound, **kwargs):
+    def open_closed(
+        cls: Type[IntervalT],
+        lower_bound: Any,
+        upper_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=False,
@@ -222,7 +251,12 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def closed_open(cls, lower_bound, upper_bound, **kwargs):
+    def closed_open(
+        cls: Type[IntervalT],
+        lower_bound: Any,
+        upper_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=True,
@@ -231,7 +265,11 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def greater_than(cls, lower_bound, **kwargs):
+    def greater_than(
+        cls: Type[IntervalT],
+        lower_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [lower_bound, inf],
             lower_inc=False,
@@ -240,7 +278,11 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def at_least(cls, lower_bound, **kwargs):
+    def at_least(
+        cls: Type[IntervalT],
+        lower_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [lower_bound, inf],
             lower_inc=True,
@@ -249,7 +291,11 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def less_than(cls, upper_bound, **kwargs):
+    def less_than(
+        cls: Type[IntervalT],
+        upper_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [-inf, upper_bound],
             lower_inc=False,
@@ -258,7 +304,11 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def at_most(cls, upper_bound, **kwargs):
+    def at_most(
+        cls: Type[IntervalT],
+        upper_bound: Any,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             [-inf, upper_bound],
             lower_inc=False,
@@ -267,7 +317,7 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def all(cls, **kwargs):
+    def all(cls: Type[IntervalT], **kwargs: Any) -> IntervalT:
         return cls(
             [-inf, inf],
             lower_inc=False,
@@ -276,20 +326,24 @@ class AbstractInterval(object):
         )
 
     @classmethod
-    def from_string(cls, bounds_string, **kwargs):
+    def from_string(
+        cls: Type[IntervalT],
+        bounds_string: str,
+        **kwargs: Any
+    ) -> IntervalT:
         return cls(
             *IntervalStringParser().parse_string(bounds_string),
             **kwargs
         )
 
-    def copy_args(self, interval):
+    def copy_args(self, interval: 'AbstractInterval') -> None:
         self.lower_inc = interval.lower_inc
         self.upper_inc = interval.upper_inc
         self.lower = interval.lower
         self.upper = interval.upper
         self.type = interval.type
 
-    def coerce_value(self, value):
+    def coerce_value(self, value: Any) -> Any:
         if value is None or value == '':
             return None
         elif is_infinite(value):
@@ -301,18 +355,18 @@ class AbstractInterval(object):
         else:
             return self.coerce_obj(value)
 
-    def coerce_string(self, value):
+    def coerce_string(self, value: str) -> Any:
         return self.type(value)
 
-    def coerce_obj(self, obj):
+    def coerce_obj(self, obj: Any) -> Any:
         return self.type(obj)
 
     @property
-    def lower(self):
+    def lower(self) -> Any:
         return self._lower
 
     @lower.setter
-    def lower(self, value):
+    def lower(self, value: Any) -> None:
         value = self.coerce_value(value)
         if value is None:
             self._lower = -inf
@@ -320,22 +374,22 @@ class AbstractInterval(object):
             self._lower = self.round_value_by_step(value)
 
     @property
-    def upper(self):
+    def upper(self) -> Any:
         return self._upper
 
     @upper.setter
-    def upper(self, value):
+    def upper(self, value: Any) -> None:
         value = self.coerce_value(value)
         if value is None:
             self._upper = inf
         else:
             self._upper = self.round_value_by_step(value)
 
-    def round_value_by_step(self, value):
+    def round_value_by_step(self, value: Any) -> Any:
         return value
 
     @property
-    def is_open(self):
+    def is_open(self) -> bool:
         """
         Return whether or not this object is an open interval.
 
@@ -353,7 +407,7 @@ class AbstractInterval(object):
         return not self.lower_inc and not self.upper_inc
 
     @property
-    def is_closed(self):
+    def is_closed(self) -> bool:
         """
         Return whether or not this object is a closed interval.
 
@@ -368,9 +422,9 @@ class AbstractInterval(object):
             True
 
         """
-        return self.lower_inc and self.upper_inc
+        return bool(self.lower_inc and self.upper_inc)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return '%s%s,%s%s' % (
             '[' if self.lower_inc else '(',
             str(self.lower) if not is_infinite(self.lower) else '',
@@ -378,7 +432,7 @@ class AbstractInterval(object):
             ']' if self.upper_inc else ')'
         )
 
-    def equals(self, other):
+    def equals(self, other: 'AbstractInterval') -> bool:
         return (
             self.lower == other.lower and
             self.upper == other.upper and
@@ -388,7 +442,7 @@ class AbstractInterval(object):
         )
 
     @coerce_interval
-    def __eq__(self, other):
+    def __eq__(self, other: Any) -> bool:
         try:
             if self.discrete:
                 return canonicalize(self).equals(canonicalize(other))
@@ -396,7 +450,7 @@ class AbstractInterval(object):
         except AttributeError:
             return NotImplemented
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return (
             self.upper,
             self.lower,
@@ -405,27 +459,27 @@ class AbstractInterval(object):
             self.type
         ).__hash__()
 
-    def __ne__(self, other):
+    def __ne__(self, other: Any) -> bool:
         return not (self == other)
 
     @coerce_interval
-    def __gt__(self, other):
+    def __gt__(self, other: Any) -> bool:
         return self.lower > other.lower and self.upper > other.upper
 
     @coerce_interval
-    def __lt__(self, other):
+    def __lt__(self, other: Any) -> bool:
         return self.lower < other.lower and self.upper < other.upper
 
     @coerce_interval
-    def __ge__(self, other):
+    def __ge__(self, other: Any) -> bool:
         return self == other or self > other
 
     @coerce_interval
-    def __le__(self, other):
+    def __le__(self, other: Any) -> bool:
         return self == other or self < other
 
     @coerce_interval
-    def __contains__(self, other):
+    def __contains__(self, other: Any) -> bool:
         lower_op = (
             operator.le
             if self.lower_inc or (not self.lower_inc and not other.lower_inc)
@@ -443,29 +497,31 @@ class AbstractInterval(object):
         )
 
     @property
-    def discrete(self):
+    def discrete(self) -> bool:
         """
         Return whether or not this interval is discrete.
         """
         return self.step is not None
 
     @property
-    def length(self):
+    def length(self) -> Any:
         if self.discrete:
             if not self:
                 return 0
             if not self.lower_inc or not self.upper_inc:
-                return canonicalize(self, lower_inc=True, upper_inc=True).length
+                return canonicalize(
+                    self, lower_inc=True, upper_inc=True
+                ).length
         return abs(self.upper - self.lower)
 
     @property
-    def radius(self):
+    def radius(self) -> Any:
         if self.length == inf:
             return inf
         return float(self.length) / 2
 
     @property
-    def degenerate(self):
+    def degenerate(self) -> bool:
         """
         An interval is considered degenerate if it only contains one item or
         if it is empty.
@@ -473,7 +529,7 @@ class AbstractInterval(object):
         return self.upper == self.lower
 
     @property
-    def empty(self):
+    def empty(self) -> bool:
         if self.discrete and not self.degenerate:
             return (
                 self.upper - self.lower == self.step
@@ -484,21 +540,21 @@ class AbstractInterval(object):
             and not (self.lower_inc and self.upper_inc)
         )
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         return not self.empty
 
-    def __nonzero__(self):
+    def __nonzero__(self) -> bool:
         return not self.empty
 
     @property
-    def centre(self):
+    def centre(self) -> float:
         return float((self.lower + self.upper)) / 2
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "%s(%r)" % (self.__class__.__name__, str(self))
 
     @property
-    def hyphenized(self):
+    def hyphenized(self) -> str:
         if not self.discrete:
             raise TypeError('Only discrete intervals have hyphenized format.')
         c = canonicalize(self, True, True)
@@ -511,7 +567,7 @@ class AbstractInterval(object):
         return str(c.lower)
 
     @coerce_interval
-    def __add__(self, other):
+    def __add__(self: IntervalT, other: Any) -> IntervalT:
         """
         [a, b] + [c, d] = [a + c, b + d]
         """
@@ -527,7 +583,7 @@ class AbstractInterval(object):
     __radd__ = __add__
 
     @coerce_interval
-    def __sub__(self, other):
+    def __sub__(self: IntervalT, other: Any) -> IntervalT:
         """
         Define the substraction operator.
 
@@ -539,7 +595,7 @@ class AbstractInterval(object):
         ])
 
     @coerce_interval
-    def glb(self, other):
+    def glb(self: IntervalT, other: Any) -> IntervalT:
         """
         Return the greatest lower bound for given intervals.
 
@@ -555,7 +611,7 @@ class AbstractInterval(object):
         )
 
     @coerce_interval
-    def lub(self, other):
+    def lub(self: IntervalT, other: Any) -> IntervalT:
         """
         Return the least upper bound for given intervals.
 
@@ -571,7 +627,7 @@ class AbstractInterval(object):
         )
 
     @coerce_interval
-    def inf(self, other):
+    def inf(self: IntervalT, other: Any) -> IntervalT:
         """
         Return the infimum of given intervals. This is the same as
         intersection.
@@ -581,7 +637,7 @@ class AbstractInterval(object):
         return self & other
 
     @coerce_interval
-    def sup(self, other):
+    def sup(self: IntervalT, other: Any) -> IntervalT:
         """
         Return the supremum of given intervals. This is the same as union.
 
@@ -590,13 +646,16 @@ class AbstractInterval(object):
         return self | other
 
     @coerce_interval
-    def __rsub__(self, other):
+    def __rsub__(self: IntervalT, other: Any) -> IntervalT:
         return self.__class__([
             other.lower - self.upper,
             other.upper - self.lower
         ])
 
-    def __and__(self, other):
+    def __and__(
+        self: IntervalT,
+        other: 'AbstractInterval'
+    ) -> IntervalT:
         """
         Define the intersection operator
         """
@@ -628,7 +687,10 @@ class AbstractInterval(object):
             upper_inc=upper_inc
         )
 
-    def __or__(self, other):
+    def __or__(
+        self: IntervalT,
+        other: 'AbstractInterval'
+    ) -> IntervalT:
         """
         Define the union operator
         """
@@ -657,7 +719,7 @@ class AbstractInterval(object):
             upper_inc=upper_inc
         )
 
-    def is_connected(self, other):
+    def is_connected(self, other: 'AbstractInterval') -> bool:
         """
         Returns ``True`` if there exists a (possibly empty) range which is
         enclosed by both this range and other.
@@ -679,9 +741,9 @@ class AbstractInterval(object):
 
 
 class NumberInterval(AbstractInterval):
-    rounding_type = Decimal
+    rounding_type = Decimal  # type: Any
 
-    def round_value_by_step(self, value):
+    def round_value_by_step(self, value: Any) -> Any:
         if self.step and not is_infinite(value):
             return self.type(
                 self.rounding_type(self.step) *
@@ -700,7 +762,7 @@ class IntInterval(NumberInterval):
     step = 1
     type = int
 
-    def coerce_obj(self, obj):
+    def coerce_obj(self, obj: Any) -> Any:
         if isinstance(obj, float) or isinstance(obj, Decimal):
             if str(int(obj)) != str(obj):
                 raise IntervalException(
@@ -710,7 +772,7 @@ class IntInterval(NumberInterval):
             return int(obj)
         return obj
 
-    def __int__(self):
+    def __int__(self) -> int:
         if self.empty:
             raise TypeError('Empty intervals cannot be coerced to integers')
         if self.lower != self.upper:
@@ -738,7 +800,7 @@ class FloatInterval(NumberInterval):
 class DecimalInterval(NumberInterval):
     type = Decimal
 
-    def round_value_by_step(self, value):
+    def round_value_by_step(self, value: Any) -> Any:
         if self.step and not is_infinite(value):
             return self.type(str(
                 float(self.step) *
@@ -750,7 +812,7 @@ class DecimalInterval(NumberInterval):
 class CharacterInterval(AbstractInterval):
     type = str
 
-    def coerce_obj(self, obj):
+    def coerce_obj(self, obj: Any) -> Any:
         if not isinstance(obj, str):
             raise IntervalException('Type %s is not a string.')
         return obj
@@ -766,7 +828,13 @@ class IntervalFactory(object):
         DateInterval,
     ]
 
-    def __call__(self, bounds, lower_inc=None, upper_inc=None, step=None):
+    def __call__(
+        self,
+        bounds: Any,
+        lower_inc: Optional[bool] = None,
+        upper_inc: Optional[bool] = None,
+        step: Any = None
+    ) -> AbstractInterval:
         for interval_class in self.interval_classes:
             try:
                 return interval_class(
@@ -782,7 +850,7 @@ class IntervalFactory(object):
         )
 
     @classmethod
-    def from_string(self, value):
+    def from_string(self, value: str) -> AbstractInterval:
         for interval_class in self.interval_classes:
             try:
                 return interval_class.from_string(value)
@@ -791,5 +859,6 @@ class IntervalFactory(object):
         raise IntervalException(
             'Could not initialize interval.'
         )
+
 
 Interval = IntervalFactory()
