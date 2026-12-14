@@ -9,7 +9,7 @@ from intervals import (
     DateInterval,
     FloatInterval,
     IllegalArgument,
-    IntInterval
+    IntInterval,
 )
 
 
@@ -24,14 +24,14 @@ class TestComparisonOperators:
         (
             IntInterval([3, 3]) ==
             DateInterval([date(2011, 1, 1), date(2011, 1, 1)]),
-            False
+            False,
         ),
         (IntInterval.from_string('(,)') == None, False),  # noqa
         (
             DateInterval([date(2000, 1, 1), date(2001, 1, 1)]) ==
             -12312321312312312312123123,
-            False
-        )
+            False,
+        ),
     ))
     def test_eq_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
@@ -52,7 +52,7 @@ class TestComparisonOperators:
         (IntInterval([1, 3]) > IntInterval([0, 2]), True),
         (IntInterval((1, 4)) > 1, False),
         (IntInterval((1, 6)) > [1, 6], False),
-        (IntInterval((1, 6)) > 0, True)
+        (IntInterval((1, 6)) > 0, True),
     ))
     def test_gt_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
@@ -61,7 +61,7 @@ class TestComparisonOperators:
         (IntInterval([1, 3]) >= IntInterval([0, 2]), True),
         (IntInterval((1, 4)) >= 1, False),
         (IntInterval((1, 6)) >= [1, 6], False),
-        (IntInterval((1, 6)) >= 0, True)
+        (IntInterval((1, 6)) >= 0, True),
     ))
     def test_ge_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
@@ -71,7 +71,7 @@ class TestComparisonOperators:
         (IntInterval([2, 3]) < IntInterval([2, 3]), False),
         (IntInterval([2, 5]) < 6, True),
         (IntInterval([2, 5]) < 5, False),
-        (IntInterval([2, 5]) < inf, True)
+        (IntInterval([2, 5]) < inf, True),
     ))
     def test_lt_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
@@ -81,7 +81,7 @@ class TestComparisonOperators:
         (IntInterval([1, 3]) <= IntInterval([1, 3]), True),
         (IntInterval([1, 7]) <= 8, True),
         (IntInterval([1, 6]) <= 5, False),
-        (IntInterval([1, 5]) <= inf, True)
+        (IntInterval([1, 5]) <= inf, True),
     ))
     def test_le_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
@@ -100,7 +100,7 @@ class TestComparisonOperators:
     ))
     def test_contains_operator_for_inclusive_interval(
         self,
-        value: Any
+        value: Any,
     ) -> None:
         assert value in IntInterval([-1, 2])
 
@@ -111,7 +111,7 @@ class TestComparisonOperators:
     ))
     def test_contains_operator_for_non_inclusive_interval(
         self,
-        value: Any
+        value: Any,
     ) -> None:
         assert value not in IntInterval((-1, 2))
 
@@ -121,12 +121,12 @@ class TestComparisonOperators:
         (
             IntInterval.from_string('[0, 2)'),
             IntInterval.from_string('[0, 2)'),
-            True
+            True,
         ),
         (
             IntInterval.from_string('(0, 2]'),
             IntInterval.from_string('(0, 2]'),
-            True
+            True,
         ),
         (IntInterval((0, 2)), IntInterval((1, 2)), False),
         (IntInterval((0, 2)), IntInterval((0, 1)), False),
@@ -137,7 +137,7 @@ class TestComparisonOperators:
         self,
         interval1: AbstractInterval,
         interval2: AbstractInterval,
-        expected: bool
+        expected: bool,
     ) -> None:
         actual = (interval1.__hash__() == interval2.__hash__())
         assert actual == expected
@@ -150,7 +150,7 @@ class TestComparisonOperators:
     def test_hash_operator_with_collections(
         self,
         contains_check: bool,
-        expected: bool
+        expected: bool,
     ) -> None:
         assert contains_check is expected
 
@@ -184,7 +184,7 @@ class TestBinaryOperators:
         self,
         interval1: str,
         interval2: str,
-        result: IntInterval
+        result: IntInterval,
     ) -> None:
         assert (
             IntInterval.from_string(interval1) &
@@ -200,7 +200,7 @@ class TestBinaryOperators:
     def test_and_operator_with_illegal_arguments(
         self,
         interval1: str,
-        interval2: str
+        interval2: str,
     ) -> None:
         with raises(IllegalArgument):
             (
@@ -216,7 +216,7 @@ class TestBinaryOperators:
     def test_or_operator_with_illegal_arguments(
         self,
         interval1: str,
-        interval2: str
+        interval2: str,
     ) -> None:
         with raises(IllegalArgument):
             (
@@ -239,7 +239,7 @@ class TestBinaryOperators:
         self,
         interval1: str,
         interval2: str,
-        result: IntInterval
+        result: IntInterval,
     ) -> None:
         assert (
             IntInterval.from_string(interval1) |

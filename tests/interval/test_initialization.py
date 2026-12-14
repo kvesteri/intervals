@@ -14,7 +14,7 @@ from intervals import (
     IllegalArgument,
     Interval,
     IntInterval,
-    RangeBoundsException
+    RangeBoundsException,
 )
 
 
@@ -162,14 +162,14 @@ class TestIntervalInit:
             ('-3--2', -3, -2),
             ('2-3', 2, 3),
             ('2-', 2, inf),
-            ('-5', -5, -5)
-        )
+            ('-5', -5, -5),
+        ),
     )
     def test_hyphen_format(
         self,
         number_range: str,
         lower: Any,
-        upper: Any
+        upper: Any,
     ) -> None:
         interval = IntInterval.from_string(number_range)
         assert interval.lower == lower
@@ -184,12 +184,12 @@ class TestIntervalInit:
             (CharacterInterval, ('c', 'b')),
             (CharacterInterval, ('d', 'b')),
             (CharacterInterval, (inf, 'b')),
-        )
+        ),
     )
     def test_raises_exception_for_badly_constructed_range(
         self,
         constructor: type[AbstractInterval],
-        number_range: Sequence[Any]
+        number_range: Sequence[Any],
     ) -> None:
         with raises(RangeBoundsException):
             constructor(number_range)
@@ -206,11 +206,11 @@ class TestTypeGuessing:
             ([Decimal('0.5'), 9], float),
             ([date(2000, 1, 1), inf], date),
             (('a', 'e'), str),
-        )
+        ),
     )
     def test_guesses_types(
         self,
         number_range: Any,
-        type: type[object]
+        type: type[object],
     ) -> None:
         assert Interval(number_range).type == type

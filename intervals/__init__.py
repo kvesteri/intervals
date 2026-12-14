@@ -10,7 +10,7 @@ from .interval import (
     Interval,
     IntervalFactory,
     IntInterval,
-    NumberInterval
+    NumberInterval,
 )
 
 __all__ = (
@@ -27,7 +27,7 @@ __all__ = (
     'IntInterval',
     'IllegalArgument',
     'NumberInterval',
-    'RangeBoundsException'
+    'RangeBoundsException',
 )
 
 

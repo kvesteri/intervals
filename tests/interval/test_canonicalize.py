@@ -6,10 +6,10 @@ from intervals import canonicalize, DateInterval, IntInterval
 def test_canonicalize_integer_intervals() -> None:
     assert str(canonicalize(IntInterval([1, 4]))) == '[1, 5)'
     assert str(canonicalize(
-        IntInterval((1, 7)), lower_inc=True, upper_inc=True
+        IntInterval((1, 7)), lower_inc=True, upper_inc=True,
     )) == '[2, 6]'
     assert str(canonicalize(
-        IntInterval([1, 7]), lower_inc=False, upper_inc=True
+        IntInterval([1, 7]), lower_inc=False, upper_inc=True,
     )) == '(0, 7]'
 
 
