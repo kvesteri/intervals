@@ -26,7 +26,9 @@ class TestComparisonOperators:
             DateInterval([date(2011, 1, 1), date(2011, 1, 1)]),
             False,
         ),
-        (IntInterval.from_string('(,)') == None, False),  # ruff: ignore[none-comparison]
+        # Comparing to None on purpose, to test __eq__.
+        # ruff: ignore[none-comparison]
+        (IntInterval.from_string('(,)') == None, False),
         (
             DateInterval([date(2000, 1, 1), date(2001, 1, 1)]) ==
             -12312321312312312312123123,
@@ -43,7 +45,9 @@ class TestComparisonOperators:
         (IntInterval([3, 3]) != 3, False),
         (IntInterval([3, 3]) != 5, True),
         (IntInterval([3, 3]) != 'something', True),
-        (IntInterval.from_string('(,)') != None, True),  # ruff: ignore[none-comparison]
+        # Comparing to None on purpose, to test __ne__.
+        # ruff: ignore[none-comparison]
+        (IntInterval.from_string('(,)') != None, True),
     ))
     def test_ne_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
