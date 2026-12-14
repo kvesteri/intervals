@@ -11,7 +11,16 @@ import operator
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
-from typing import Any, Callable, cast, Optional, Tuple, Type, TypeVar
+from typing import (
+    Any,
+    Callable,
+    cast,
+    Optional,
+    Tuple,
+    Type,
+    TYPE_CHECKING,
+    TypeVar
+)
 
 from infinity import inf, is_infinite
 
@@ -20,6 +29,13 @@ from .parser import IntervalParser, IntervalStringParser
 
 IntervalT = TypeVar('IntervalT', bound='AbstractInterval')
 F = TypeVar('F', bound=Callable[..., Any])
+
+if TYPE_CHECKING:
+    from typing_extensions import override
+else:
+    # typing.override needs Python 3.12; this only marks methods for mypy.
+    def override(func):
+        return func
 
 
 def is_number(number: Any) -> bool:
@@ -428,6 +444,7 @@ class AbstractInterval:
         """
         return bool(self.lower_inc and self.upper_inc)
 
+    @override
     def __str__(self) -> str:
         return '%s%s,%s%s' % (
             '[' if self.lower_inc else '(',
@@ -445,6 +462,7 @@ class AbstractInterval:
             self.type == other.type
         )
 
+    @override
     @coerce_interval
     def __eq__(self, other: Any) -> bool:
         try:
@@ -454,6 +472,7 @@ class AbstractInterval:
         except AttributeError:
             return NotImplemented
 
+    @override
     def __hash__(self) -> int:
         return (
             self.upper,
@@ -463,6 +482,7 @@ class AbstractInterval:
             self.type
         ).__hash__()
 
+    @override
     def __ne__(self, other: Any) -> bool:
         return not (self == other)
 
@@ -486,13 +506,13 @@ class AbstractInterval:
     def __contains__(self, other: Any) -> bool:
         lower_op = (
             operator.le
-            if self.lower_inc or (not self.lower_inc and not other.lower_inc)
+            if self.lower_inc or not other.lower_inc
             else operator.lt
         )
 
         upper_op = (
             operator.ge
-            if self.upper_inc or (not self.upper_inc and not other.upper_inc)
+            if self.upper_inc or not other.upper_inc
             else operator.gt
         )
         return bool(
@@ -554,6 +574,7 @@ class AbstractInterval:
     def centre(self) -> float:
         return float(self.lower + self.upper) / 2
 
+    @override
     def __repr__(self) -> str:
         return "%s(%r)" % (self.__class__.__name__, str(self))
 
@@ -747,6 +768,7 @@ class AbstractInterval:
 class NumberInterval(AbstractInterval):
     rounding_type = Decimal  # type: Any
 
+    @override
     def round_value_by_step(self, value: Any) -> Any:
         if self.step and not is_infinite(value):
             return self.type(
@@ -766,6 +788,7 @@ class IntInterval(NumberInterval):
     step = 1
     type = int
 
+    @override
     def coerce_obj(self, obj: Any) -> Any:
         if isinstance(obj, float) or isinstance(obj, Decimal):
             if str(int(obj)) != str(obj):
@@ -804,6 +827,7 @@ class FloatInterval(NumberInterval):
 class DecimalInterval(NumberInterval):
     type = Decimal
 
+    @override
     def round_value_by_step(self, value: Any) -> Any:
         if self.step and not is_infinite(value):
             return self.type(str(
@@ -816,6 +840,7 @@ class DecimalInterval(NumberInterval):
 class CharacterInterval(AbstractInterval):
     type = str
 
+    @override
     def coerce_obj(self, obj: Any) -> Any:
         if not isinstance(obj, str):
             raise IntervalException('Type %s is not a string.')
