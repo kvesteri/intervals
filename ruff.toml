@@ -6,16 +6,18 @@ line-length = 79
 # Every rule, including preview (not yet stable) ones. Ruff is pinned in
 # CI, so the set only changes when that pin is bumped.
 preview = true
-select = ["ALL"]
+select = [
+    "ALL",
+    # Newer rules have a name but no code, and "ALL" only covers coded
+    # rules, so list them. Check for new ones when bumping ruff:
+    # `ruff rule --all --output-format json` shows them with "code": null.
+    "empty-percent-format-cell",
+    "pytest-fixture-autouse",
+    "shared-clock-mock",
+    "tarfile-ignore-zeros-true",
+    "unnecessary-regular-expression-compile",
+]
 ignore = [
-    # Frameworks and libraries this package doesn't use.
-    "AIR",    # Airflow
-    "ASYNC",  # flake8-async
-    "DJ",     # Django
-    "FAST",   # FastAPI
-    "INT",    # gettext
-    "NPY",    # NumPy
-    "PD",     # pandas
     # No per-file copyright headers; the licence is in LICENSE.
     "CPY",
     # Pairs of pydocstyle rules that contradict each other. Keep the
