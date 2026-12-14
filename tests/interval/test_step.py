@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from infinity import inf
 
 from intervals import DecimalInterval, FloatInterval, IntInterval
 
@@ -51,3 +52,32 @@ class TestStepWithDecimals:
         )
         assert interval.lower == 0
         assert interval.upper == 1
+
+    @pytest.mark.parametrize(('bounds', 'step', 'expected'), (
+        # On the step grid: unchanged. Regression test for #57, where 0.9
+        # came back as 0.8999999999999999.
+        (('0.3', '0.9'), '0.3', ('0.3', '0.9')),
+        (('0.1', '0.7'), '0.1', ('0.1', '0.7')),
+        (('-0.9', '0.3'), '0.3', ('-0.9', '0.3')),
+        # Off the grid: the nearest multiple of step.
+        (('0.31', '0.89'), '0.3', ('0.3', '0.9')),
+        # Halves round away from zero.
+        (('0.25', '1.25'), '0.5', ('0.5', '1.5')),
+        (('-1.25', '-0.25'), '0.5', ('-1.5', '-0.5')),
+    ))
+    def test_step_rounding_is_exact(
+        self,
+        bounds: tuple[str, str],
+        step: str,
+        expected: tuple[str, str],
+    ) -> None:
+        interval = DecimalInterval(
+            [Decimal(bounds[0]), Decimal(bounds[1])],
+            step=Decimal(step),
+        )
+        assert interval.lower == Decimal(expected[0])
+        assert interval.upper == Decimal(expected[1])
+
+    def test_infinite_bound_is_not_rounded(self) -> None:
+        interval = DecimalInterval([Decimal('0.3'), inf], step=Decimal('0.3'))
+        assert interval.upper == inf
