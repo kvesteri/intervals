@@ -148,6 +148,27 @@ def canonicalize[IntervalT: AbstractInterval[Any, Any]](
     )
 
 
+def _pick_bound[B](
+    first: tuple[B, bool],
+    second: tuple[B, bool],
+    *,
+    first_wins: Callable[[B, B], bool],
+    inc_on_tie: bool,
+) -> tuple[B, bool]:
+    """
+    Choose one of two bounds, with its inclusiveness.
+
+    Returns:
+        ``first`` if ``first_wins`` holds for the two values, ``second`` if
+        it holds the other way round, and for equal values that value with
+        ``inc_on_tie``.
+
+    """
+    if first[0] == second[0]:
+        return first[0], inc_on_tie
+    return first if first_wins(first[0], second[0]) else second
+
+
 def coerce_interval[S: AbstractInterval[Any, Any], R](
     func: Callable[[S, S], R],
 ) -> Callable[[S, object], R]:
@@ -752,6 +773,16 @@ class AbstractInterval[T: Comparable, D]:
         """
         Return the greatest lower bound of the intervals.
 
+        This is the bound in the order where an interval is less than another
+        if both of its bounds are lower, not the greatest of the lower bounds:
+        ``glb([a1, a2], [b1, b2])`` is ``[min(a1, b1), min(a2, b2)]``.
+        Each bound keeps the inclusiveness of the interval it came from.
+
+            >>> IntInterval([1, 9]).glb(IntInterval([2, 10]))
+            IntInterval('[1, 9]')
+            >>> FloatInterval([2, 10]).glb(FloatInterval((1, 9)))
+            FloatInterval('(1.0, 9.0)')
+
         Args:
             other: An interval, or anything an interval can be built from.
 
@@ -759,19 +790,39 @@ class AbstractInterval[T: Comparable, D]:
             The greatest lower bound, as an interval of the same class.
 
         """
+        # At equal values, [1 starts before (1, and 1) ends before 1].
+        lower, lower_inc = _pick_bound(
+            (self.lower, self.lower_inc),
+            (other.lower, other.lower_inc),
+            first_wins=operator.lt,
+            inc_on_tie=self.lower_inc or other.lower_inc,
+        )
+        upper, upper_inc = _pick_bound(
+            (self.upper, self.upper_inc),
+            (other.upper, other.upper_inc),
+            first_wins=operator.lt,
+            inc_on_tie=self.upper_inc and other.upper_inc,
+        )
         return self.__class__(
-            [
-                min(self.lower, other.lower),
-                min(self.upper, other.upper),
-            ],
-            lower_inc=self.lower_inc if self < other else other.lower_inc,
-            upper_inc=self.upper_inc if self > other else other.upper_inc,
+            [lower, upper],
+            lower_inc=lower_inc,
+            upper_inc=upper_inc,
         )
 
     @coerce_interval
     def lub(self, other: Self) -> Self:
         """
         Return the least upper bound of the intervals.
+
+        This is the bound in the order where an interval is less than another
+        if both of its bounds are lower, not the least of the upper bounds:
+        ``lub([a1, a2], [b1, b2])`` is ``[max(a1, b1), max(a2, b2)]``.
+        Each bound keeps the inclusiveness of the interval it came from.
+
+            >>> IntInterval([1, 9]).lub(IntInterval([2, 10]))
+            IntInterval('[2, 10]')
+            >>> FloatInterval([2, 10]).lub(FloatInterval((1, 9)))
+            FloatInterval('[2.0, 10.0]')
 
         Args:
             other: An interval, or anything an interval can be built from.
@@ -780,13 +831,23 @@ class AbstractInterval[T: Comparable, D]:
             The least upper bound, as an interval of the same class.
 
         """
+        # At equal values, (1 starts after [1, and 1] ends after 1).
+        lower, lower_inc = _pick_bound(
+            (self.lower, self.lower_inc),
+            (other.lower, other.lower_inc),
+            first_wins=operator.gt,
+            inc_on_tie=self.lower_inc and other.lower_inc,
+        )
+        upper, upper_inc = _pick_bound(
+            (self.upper, self.upper_inc),
+            (other.upper, other.upper_inc),
+            first_wins=operator.gt,
+            inc_on_tie=self.upper_inc or other.upper_inc,
+        )
         return self.__class__(
-            [
-                max(self.lower, other.lower),
-                max(self.upper, other.upper),
-            ],
-            lower_inc=self.lower_inc if self < other else other.lower_inc,
-            upper_inc=self.upper_inc if self > other else other.upper_inc,
+            [lower, upper],
+            lower_inc=lower_inc,
+            upper_inc=upper_inc,
         )
 
     @coerce_interval
