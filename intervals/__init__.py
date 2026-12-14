@@ -16,18 +16,18 @@ from .interval import (
 __all__ = (
     'AbstractInterval',
     'CharacterInterval',
-    'canonicalize',
     'DateInterval',
     'DateTimeInterval',
     'DecimalInterval',
     'FloatInterval',
+    'IllegalArgument',
+    'IntInterval',
     'Interval',
     'IntervalException',
     'IntervalFactory',
-    'IntInterval',
-    'IllegalArgument',
     'NumberInterval',
     'RangeBoundsException',
+    'canonicalize',
 )
 
 

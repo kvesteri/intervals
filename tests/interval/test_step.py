@@ -35,7 +35,7 @@ class TestStepWithFloats:
 class TestStepWithDecimals:
     def test_decimals_with_step(self) -> None:
         interval = DecimalInterval(
-            (Decimal('0'), Decimal('0.5')),
+            (Decimal(0), Decimal('0.5')),
             step=Decimal('0.5'),
         )
         assert interval.lower == 0

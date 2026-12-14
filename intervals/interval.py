@@ -7,12 +7,13 @@ https://en.wikipedia.org/wiki/Interval_(mathematics)
 """
 
 import builtins
+import contextlib
 import operator
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
-from typing import Any, cast, TYPE_CHECKING, TypeVar
+from typing import Any, cast, ClassVar, TYPE_CHECKING, TypeVar
 
 from infinity import inf, is_infinite
 
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from typing_extensions import override
 else:
     # typing.override needs Python 3.12; this only marks methods for mypy.
-    def override(func):
+    def override(func: F) -> F:
         return func
 
 
@@ -48,50 +49,55 @@ def py2round(value: Any) -> float:
     """
     if value > 0:
         return float(floor(float(value) + 0.5))
-    else:
-        return float(ceil(float(value) - 0.5))
+    return float(ceil(float(value) - 0.5))
 
 
 def canonicalize_lower(
     interval: 'AbstractInterval',
+    *,
     inc: bool = True,
 ) -> tuple[Any, bool]:
     if not interval.lower_inc and inc:
         return interval.lower + interval.step, True
-    elif not inc and interval.lower_inc:
+    if not inc and interval.lower_inc:
         return interval.lower - interval.step, False
-    else:
-        return interval.lower, interval.lower_inc
+    return interval.lower, interval.lower_inc
 
 
 def canonicalize_upper(
     interval: 'AbstractInterval',
+    *,
     inc: bool = False,
 ) -> tuple[Any, bool]:
     if not interval.upper_inc and inc:
         return interval.upper - interval.step, True
-    elif not inc and interval.upper_inc:
+    if not inc and interval.upper_inc:
         return interval.upper + interval.step, False
-    else:
-        return interval.upper, interval.upper_inc
+    return interval.upper, interval.upper_inc
 
 
 def canonicalize(
     interval: IntervalT,
+    # Public API: callers may pass lower_inc/upper_inc positionally.
+    # ruff: ignore[boolean-annotated-positional-parameter]
+    # ruff: ignore[boolean-positional-parameter-default]
     lower_inc: bool = True,
+    # ruff: ignore[boolean-annotated-positional-parameter]
+    # ruff: ignore[boolean-positional-parameter-default]
     upper_inc: bool = False,
 ) -> IntervalT:
     """
     Convert equivalent discrete intervals to different representations.
     """
     if not interval.discrete:
-        raise TypeError('Only discrete ranges can be canonicalized')
+        msg = 'Only discrete ranges can be canonicalized'
+        raise TypeError(msg)
 
     if interval.empty:
         return interval
 
-    lower, lower_inc = canonicalize_lower(interval, lower_inc)
-    upper, upper_inc = canonicalize_upper(interval, upper_inc)
+    lower, lower_inc = canonicalize_lower(interval, inc=lower_inc)
+    upper, upper_inc = canonicalize_upper(interval, inc=upper_inc)
 
     return interval.__class__(
         [lower, upper],
@@ -102,11 +108,11 @@ def canonicalize(
 
 def coerce_interval(func: F) -> F:
     def wrapper(self: Any, arg: Any) -> Any:
+        # `arg in (inf, -inf)` would call inf.__eq__ first, which behaves
+        # differently, so arg stays on the left of ==.
         if (
-            isinstance(arg, list) or
-            isinstance(arg, tuple) or
-            isinstance(arg, self.type) or
-            isinstance(arg, type(self)) or
+            # ruff: ignore[repeated-equality-comparison]
+            isinstance(arg, (list, tuple, self.type, type(self))) or
             arg == inf or arg == -inf
         ):
             try:
@@ -115,14 +121,13 @@ def coerce_interval(func: F) -> F:
                 return func(self, arg)
             except IntervalException:
                 return NotImplemented
-        try:
+        with contextlib.suppress(ValueError, TypeError, OverflowError):
             arg = type(self)(self.type(arg))
-        except (ValueError, TypeError, OverflowError):
-            pass
         return func(self, arg)
-    return cast(F, wrapper)
+    return cast('F', wrapper)
 
 
+# ruff: ignore[too-many-public-methods]: the interval API is public.
 class AbstractInterval:
     step: Any = None
     type: Any = None
@@ -131,7 +136,9 @@ class AbstractInterval:
     def __init__(
         self,
         bounds: Any,
+        # ruff: ignore[boolean-annotated-positional-parameter]: public API: callers pass lower_inc/upper_inc positionally.
         lower_inc: bool | None = None,
+        # ruff: ignore[boolean-annotated-positional-parameter]
         upper_inc: bool | None = None,
         step: Any = None,
     ) -> None:
@@ -189,16 +196,17 @@ class AbstractInterval:
 
         """
         if isinstance(bounds, str):
-            raise TypeError(
+            msg = (
                 'First argument should be a list or tuple. If you wish to '
                 'initialize an interval from string, use from_string factory '
-                'method.',
+                'method.'
             )
+            raise TypeError(msg)
 
         if step is not None:
             self.step = step
         lower, upper, parsed_lower_inc, parsed_upper_inc = self.parser(
-            bounds, lower_inc, upper_inc,
+            bounds, lower_inc=lower_inc, upper_inc=upper_inc,
         )
         self.lower = lower
         self.upper = upper
@@ -215,10 +223,11 @@ class AbstractInterval:
             not self.lower_inc and
             not self.upper_inc
         ):
-            raise IllegalArgument(
+            msg = (
                 'The bounds may be equal only if at least one of the bounds '
-                'is closed.',
+                'is closed.'
             )
+            raise IllegalArgument(msg)
 
     @classmethod
     def open(
@@ -356,16 +365,14 @@ class AbstractInterval:
         self.type = interval.type
 
     def coerce_value(self, value: Any) -> Any:
+        # ruff: ignore[compare-to-empty-string]: `not value` would also catch 0.
         if value is None or value == '':
             return None
-        elif is_infinite(value):
+        if is_infinite(value) or isinstance(value, self.type):
             return value
-        elif isinstance(value, self.type):
-            return value
-        elif isinstance(value, str):
+        if isinstance(value, str):
             return self.coerce_string(value)
-        else:
-            return self.coerce_obj(value)
+        return self.coerce_obj(value)
 
     def coerce_string(self, value: str) -> Any:
         return self.type(value)
@@ -397,7 +404,9 @@ class AbstractInterval:
         else:
             self._upper = self.round_value_by_step(value)
 
-    def round_value_by_step(self, value: Any) -> Any:
+    def round_value_by_step(  # ruff: ignore[unused-self]: subclass hook.
+        self, value: Any,
+    ) -> Any:
         return value
 
     @property
@@ -438,12 +447,11 @@ class AbstractInterval:
 
     @override
     def __str__(self) -> str:
-        return '%s%s,%s%s' % (
-            '[' if self.lower_inc else '(',
-            str(self.lower) if not is_infinite(self.lower) else '',
-            ' ' + str(self.upper) if not is_infinite(self.upper) else '',
-            ']' if self.upper_inc else ')',
-        )
+        opening = '[' if self.lower_inc else '('
+        closing = ']' if self.upper_inc else ')'
+        lower = '' if is_infinite(self.lower) else str(self.lower)
+        upper = '' if is_infinite(self.upper) else f' {self.upper}'
+        return f'{opening}{lower},{upper}{closing}'
 
     def equals(self, other: 'AbstractInterval') -> bool:
         return (
@@ -559,28 +567,25 @@ class AbstractInterval:
     def __bool__(self) -> bool:
         return not self.empty
 
-    def __nonzero__(self) -> bool:
-        return not self.empty
-
     @property
     def centre(self) -> float:
         return float(self.lower + self.upper) / 2
 
     @override
     def __repr__(self) -> str:
-        return '%s(%r)' % (self.__class__.__name__, str(self))
+        return f'{self.__class__.__name__}({str(self)!r})'
 
     @property
     def hyphenized(self) -> str:
         if not self.discrete:
-            raise TypeError('Only discrete intervals have hyphenized format.')
-        c = canonicalize(self, True, True)
+            msg = 'Only discrete intervals have hyphenized format.'
+            raise TypeError(msg)
+        c = canonicalize(self, lower_inc=True, upper_inc=True)
 
         if c.lower != c.upper:
-            return '%s -%s' % (
-                str(c.lower) if not is_infinite(c.lower) else '',
-                ' ' + str(c.upper) if not is_infinite(c.upper) else '',
-            )
+            lower = '' if is_infinite(c.lower) else str(c.lower)
+            upper = '' if is_infinite(c.upper) else f' {c.upper}'
+            return f'{lower} -{upper}'
         return str(c.lower)
 
     @coerce_interval
@@ -651,7 +656,8 @@ class AbstractInterval:
 
         :param other: AbstractInterval instance
         """
-        return self.__and__(other)
+        result: IntervalT = self & other
+        return result
 
     @coerce_interval
     def sup(self: IntervalT, other: Any) -> IntervalT:
@@ -660,7 +666,8 @@ class AbstractInterval:
 
         :param other: AbstractInterval instance
         """
-        return self.__or__(other)
+        result: IntervalT = self | other
+        return result
 
     @coerce_interval
     def __rsub__(self: IntervalT, other: Any) -> IntervalT:
@@ -677,9 +684,8 @@ class AbstractInterval:
         Define the intersection operator
         """
         if not self.is_connected(other):
-            raise IllegalArgument(
-                'Intersection is only supported for connected intervals.',
-            )
+            msg = 'Intersection is only supported for connected intervals.'
+            raise IllegalArgument(msg)
 
         lower = max(self.lower, other.lower)
         upper = min(self.upper, other.upper)
@@ -712,7 +718,8 @@ class AbstractInterval:
         Define the union operator
         """
         if not self.is_connected(other):
-            raise IllegalArgument('Union is not continuous.')
+            msg = 'Union is not continuous.'
+            raise IllegalArgument(msg)
         lower = min(self.lower, other.lower)
         upper = max(self.upper, other.upper)
 
@@ -750,7 +757,7 @@ class AbstractInterval:
           [3, 3)
         * [1, 3) and (3, 5) are not connected
         """
-        return self.upper > other.lower and other.upper > self.lower or (
+        return (self.upper > other.lower and other.upper > self.lower) or (
             self.upper == other.lower and (self.upper_inc or other.lower_inc)
         ) or (
             self.lower == other.upper and (self.lower_inc or other.upper_inc)
@@ -781,24 +788,29 @@ class IntInterval(NumberInterval):
     type = int
 
     @override
-    def coerce_obj(self, obj: Any) -> Any:
-        if isinstance(obj, float) or isinstance(obj, Decimal):
+    def coerce_obj(  # ruff: ignore[unused-self]: overrides the base hook.
+        self, obj: Any,
+    ) -> Any:
+        if isinstance(obj, (float, Decimal)):
             if str(int(obj)) != str(obj):
-                raise IntervalException(
-                    'Could not coerce %s to int. Decimal places would '
-                    'be lost.',
+                msg = (
+                    f'Could not coerce {obj} to int. Decimal places would '
+                    'be lost.'
                 )
+                raise IntervalException(msg)
             return int(obj)
         return obj
 
     def __int__(self) -> int:
         if self.empty:
-            raise TypeError('Empty intervals cannot be coerced to integers')
+            msg = 'Empty intervals cannot be coerced to integers'
+            raise TypeError(msg)
         if self.lower != self.upper:
-            raise TypeError(
+            msg = (
                 'Only intervals containing single point can be coerced to'
-                ' integers',
+                ' integers'
             )
+            raise TypeError(msg)
         return int(self.lower)
 
 
@@ -833,14 +845,17 @@ class CharacterInterval(AbstractInterval):
     type = str
 
     @override
-    def coerce_obj(self, obj: Any) -> Any:
+    def coerce_obj(  # ruff: ignore[unused-self]: overrides the base hook.
+        self, obj: Any,
+    ) -> Any:
         if not isinstance(obj, str):
-            raise IntervalException('Type %s is not a string.')
+            msg = f'Type {obj.__class__.__name__} is not a string.'
+            raise IntervalException(msg)
         return obj
 
 
 class IntervalFactory:
-    interval_classes = [
+    interval_classes: ClassVar[list[type[AbstractInterval]]] = [
         CharacterInterval,
         IntInterval,
         FloatInterval,
@@ -852,7 +867,9 @@ class IntervalFactory:
     def __call__(
         self,
         bounds: Any,
+        # ruff: ignore[boolean-annotated-positional-parameter]: public API: callers pass lower_inc/upper_inc positionally.
         lower_inc: bool | None = None,
+        # ruff: ignore[boolean-annotated-positional-parameter]
         upper_inc: bool | None = None,
         step: Any = None,
     ) -> AbstractInterval:
@@ -864,22 +881,22 @@ class IntervalFactory:
                     upper_inc=upper_inc,
                     step=step,
                 )
+            # ruff: ignore[try-except-in-loop]: try each class in turn.
             except (IntervalException, TypeError):
                 pass
-        raise IntervalException(
-            'Could not initialize interval.',
-        )
+        msg = 'Could not initialize interval.'
+        raise IntervalException(msg)
 
     @classmethod
-    def from_string(self, value: str) -> AbstractInterval:
-        for interval_class in self.interval_classes:
+    def from_string(cls, value: str) -> AbstractInterval:
+        for interval_class in cls.interval_classes:
             try:
                 return interval_class.from_string(value)
+            # ruff: ignore[try-except-in-loop]: try each class in turn.
             except (IntervalException, TypeError):
                 pass
-        raise IntervalException(
-            'Could not initialize interval.',
-        )
+        msg = 'Could not initialize interval.'
+        raise IntervalException(msg)
 
 
 Interval = IntervalFactory()
