@@ -40,6 +40,6 @@ jobs:
           flake8 intervals tests
       - name: Type check
         if: ${{ !startsWith(matrix.python-version, 'pypy') }}
-        run: mypy intervals
+        run: mypy
       - name: Test
         run: pytest --doctest-modules intervals tests

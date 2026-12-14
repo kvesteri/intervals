@@ -1,10 +1,12 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any, Sequence
 
 from infinity import inf
 from pytest import mark
 
 from intervals import (
+    AbstractInterval,
     DateInterval,
     DateTimeInterval,
     DecimalInterval,
@@ -27,7 +29,7 @@ class TestIntervalProperties(object):
             (IntInterval.from_string('(0, 1)'), 0)
         )
     )
-    def test_length(self, interval, length):
+    def test_length(self, interval: AbstractInterval, length: Any) -> None:
         assert interval.length == length
 
     @mark.parametrize(
@@ -40,7 +42,7 @@ class TestIntervalProperties(object):
             ((1, inf), inf),
         )
     )
-    def test_radius(self, number_range, radius):
+    def test_radius(self, number_range: Sequence[Any], radius: Any) -> None:
         assert IntInterval(number_range).radius == radius
 
     @mark.parametrize(
@@ -52,7 +54,7 @@ class TestIntervalProperties(object):
             ((1, inf), inf),
         )
     )
-    def test_centre(self, number_range, centre):
+    def test_centre(self, number_range: Sequence[Any], centre: Any) -> None:
         assert IntInterval(number_range).centre == centre
 
     @mark.parametrize(
@@ -67,7 +69,7 @@ class TestIntervalProperties(object):
             (IntInterval.from_string('[4, 5]'), False)
         )
     )
-    def test_is_open(self, interval, is_open):
+    def test_is_open(self, interval: AbstractInterval, is_open: bool) -> None:
         assert interval.is_open == is_open
 
     @mark.parametrize(
@@ -82,7 +84,7 @@ class TestIntervalProperties(object):
             (IntInterval.from_string('[4, 5]'), True)
         )
     )
-    def test_closed(self, interval, is_closed):
+    def test_closed(self, interval: AbstractInterval, is_closed: bool) -> None:
         assert interval.is_closed == is_closed
 
     @mark.parametrize(
@@ -97,7 +99,7 @@ class TestIntervalProperties(object):
             (IntInterval((2, 10)), False),
         )
     )
-    def test_empty(self, interval, empty):
+    def test_empty(self, interval: AbstractInterval, empty: bool) -> None:
         assert interval.empty == empty
 
     @mark.parametrize(
@@ -108,7 +110,11 @@ class TestIntervalProperties(object):
             (IntInterval.from_string('[0, 0)'), True),
         )
     )
-    def test_degenerate(self, interval, degenerate):
+    def test_degenerate(
+        self,
+        interval: AbstractInterval,
+        degenerate: bool
+    ) -> None:
         assert interval.degenerate == degenerate
 
     @mark.parametrize(
@@ -122,5 +128,9 @@ class TestIntervalProperties(object):
             (DateInterval(date(2002, 1, 1)), True)
         )
     )
-    def test_discrete(self, interval, discrete):
+    def test_discrete(
+        self,
+        interval: AbstractInterval,
+        discrete: bool
+    ) -> None:
         assert interval.discrete == discrete

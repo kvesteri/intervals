@@ -1,9 +1,16 @@
 from datetime import date
+from typing import Any
 
 from infinity import inf
 from pytest import mark, raises
 
-from intervals import DateInterval, FloatInterval, IllegalArgument, IntInterval
+from intervals import (
+    AbstractInterval,
+    DateInterval,
+    FloatInterval,
+    IllegalArgument,
+    IntInterval
+)
 
 
 class TestComparisonOperators(object):
@@ -21,12 +28,12 @@ class TestComparisonOperators(object):
         ),
         (IntInterval.from_string('(,)') == None, False),  # noqa
         (
-            DateInterval(date(2000, 1, 1), date(2001, 1, 1)) ==
+            DateInterval([date(2000, 1, 1), date(2001, 1, 1)]) ==
             -12312321312312312312123123,
             False
         )
     ))
-    def test_eq_operator(self, comparison, result):
+    def test_eq_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
 
     @mark.parametrize(('comparison', 'result'), (
@@ -38,7 +45,7 @@ class TestComparisonOperators(object):
         (IntInterval([3, 3]) != 'something', True),
         (IntInterval.from_string('(,)') != None, True)  # noqa
     ))
-    def test_ne_operator(self, comparison, result):
+    def test_ne_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
 
     @mark.parametrize(('comparison', 'result'), (
@@ -47,7 +54,7 @@ class TestComparisonOperators(object):
         (IntInterval((1, 6)) > [1, 6], False),
         (IntInterval((1, 6)) > 0, True)
     ))
-    def test_gt_operator(self, comparison, result):
+    def test_gt_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
 
     @mark.parametrize(('comparison', 'result'), (
@@ -56,7 +63,7 @@ class TestComparisonOperators(object):
         (IntInterval((1, 6)) >= [1, 6], False),
         (IntInterval((1, 6)) >= 0, True)
     ))
-    def test_ge_operator(self, comparison, result):
+    def test_ge_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
 
     @mark.parametrize(('comparison', 'result'), (
@@ -66,7 +73,7 @@ class TestComparisonOperators(object):
         (IntInterval([2, 5]) < 5, False),
         (IntInterval([2, 5]) < inf, True)
     ))
-    def test_lt_operator(self, comparison, result):
+    def test_lt_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
 
     @mark.parametrize(('comparison', 'result'), (
@@ -76,10 +83,10 @@ class TestComparisonOperators(object):
         (IntInterval([1, 6]) <= 5, False),
         (IntInterval([1, 5]) <= inf, True)
     ))
-    def test_le_operator(self, comparison, result):
+    def test_le_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
 
-    def test_integer_comparison(self):
+    def test_integer_comparison(self) -> None:
         assert IntInterval([2, 2]) <= 3
         assert IntInterval([1, 3]) >= 0
         assert IntInterval([2, 2]) == 2
@@ -91,7 +98,10 @@ class TestComparisonOperators(object):
         1.0,
         (-1, 1),
     ))
-    def test_contains_operator_for_inclusive_interval(self, value):
+    def test_contains_operator_for_inclusive_interval(
+        self,
+        value: Any
+    ) -> None:
         assert value in IntInterval([-1, 2])
 
     @mark.parametrize('value', (
@@ -99,7 +109,10 @@ class TestComparisonOperators(object):
         2,
         [-1, 1],
     ))
-    def test_contains_operator_for_non_inclusive_interval(self, value):
+    def test_contains_operator_for_non_inclusive_interval(
+        self,
+        value: Any
+    ) -> None:
         assert value not in IntInterval((-1, 2))
 
     @mark.parametrize(('interval1', 'interval2', 'expected'), (
@@ -122,10 +135,10 @@ class TestComparisonOperators(object):
     ))
     def test_hash_operator_with_interval_attributes(
         self,
-        interval1,
-        interval2,
-        expected
-    ):
+        interval1: AbstractInterval,
+        interval2: AbstractInterval,
+        expected: bool
+    ) -> None:
         actual = (interval1.__hash__() == interval2.__hash__())
         assert actual == expected
 
@@ -134,7 +147,11 @@ class TestComparisonOperators(object):
         (IntInterval([0, 2]) in {IntInterval((0, 2)): ''}, False),
         (IntInterval([0, 2]) in set([IntInterval([0, 2])]), True),
     ))
-    def test_hash_operator_with_collections(self, contains_check, expected):
+    def test_hash_operator_with_collections(
+        self,
+        contains_check: bool,
+        expected: bool
+    ) -> None:
         assert contains_check is expected
 
 
@@ -144,7 +161,7 @@ class TestDiscreteRangeComparison(object):
         ('(1, 5]', '[2, 5]'),
         ('(1, 6)', '[2, 5]'),
     ))
-    def test_eq_operator(self, interval, interval2):
+    def test_eq_operator(self, interval: str, interval2: str) -> None:
         assert (
             IntInterval.from_string(interval) ==
             IntInterval.from_string(interval2)
@@ -165,10 +182,10 @@ class TestBinaryOperators(object):
     ))
     def test_and_operator(
         self,
-        interval1,
-        interval2,
-        result
-    ):
+        interval1: str,
+        interval2: str,
+        result: IntInterval
+    ) -> None:
         assert (
             IntInterval.from_string(interval1) &
             IntInterval.from_string(interval2) ==
@@ -180,7 +197,11 @@ class TestBinaryOperators(object):
         ('(2, 3]', '[4, 40]'),
         ('(2, 3)', '(3, 4)'),
     ))
-    def test_and_operator_with_illegal_arguments(self, interval1, interval2):
+    def test_and_operator_with_illegal_arguments(
+        self,
+        interval1: str,
+        interval2: str
+    ) -> None:
         with raises(IllegalArgument):
             (
                 IntInterval.from_string(interval1) &
@@ -192,7 +213,11 @@ class TestBinaryOperators(object):
         ('(2, 3]', '[4, 40]'),
         ('(2, 3)', '(3, 4)'),
     ))
-    def test_or_operator_with_illegal_arguments(self, interval1, interval2):
+    def test_or_operator_with_illegal_arguments(
+        self,
+        interval1: str,
+        interval2: str
+    ) -> None:
         with raises(IllegalArgument):
             (
                 IntInterval.from_string(interval1) |
@@ -212,10 +237,10 @@ class TestBinaryOperators(object):
     ))
     def test_or_operator(
         self,
-        interval1,
-        interval2,
-        result
-    ):
+        interval1: str,
+        interval2: str,
+        result: IntInterval
+    ) -> None:
         assert (
             IntInterval.from_string(interval1) |
             IntInterval.from_string(interval2) ==

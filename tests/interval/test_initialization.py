@@ -1,10 +1,12 @@
 from datetime import date
 from decimal import Decimal
+from typing import Any, Sequence, Type
 
 from infinity import inf
 from pytest import mark, raises
 
 from intervals import (
+    AbstractInterval,
     CharacterInterval,
     DecimalInterval,
     FloatInterval,
@@ -16,7 +18,7 @@ from intervals import (
 
 
 class TestIntervalInit(object):
-    def test_string_as_constructor_param(self):
+    def test_string_as_constructor_param(self) -> None:
         with raises(TypeError) as e:
             FloatInterval('(0.2, 0.5)')
         assert (
@@ -25,7 +27,7 @@ class TestIntervalInit(object):
             'method.'
         ) in str(e)
 
-    def test_invalid_argument(self):
+    def test_invalid_argument(self) -> None:
         with raises(IllegalArgument) as e:
             FloatInterval((0, 0))
         assert (
@@ -33,83 +35,83 @@ class TestIntervalInit(object):
             'closed.'
         ) in str(e)
 
-    def test_floats(self):
+    def test_floats(self) -> None:
         interval = FloatInterval((0.2, 0.5))
         assert interval.lower == 0.2
         assert interval.upper == 0.5
         assert not interval.lower_inc
         assert not interval.upper_inc
 
-    def test_decimals(self):
+    def test_decimals(self) -> None:
         interval = DecimalInterval((Decimal('0.2'), Decimal('0.5')))
         assert interval.lower == Decimal('0.2')
         assert interval.upper == Decimal('0.5')
         assert not interval.lower_inc
         assert not interval.upper_inc
 
-    def test_support_range_object(self):
+    def test_support_range_object(self) -> None:
         interval = IntInterval(IntInterval((1, 3)))
         assert interval.lower == 1
         assert interval.upper == 3
         assert not interval.lower_inc
         assert not interval.upper_inc
 
-    def test_supports_strings(self):
+    def test_supports_strings(self) -> None:
         interval = IntInterval.from_string('1-3')
         assert interval.lower == 1
         assert interval.upper == 3
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_supports_infinity(self):
+    def test_supports_infinity(self) -> None:
         interval = IntInterval((-inf, inf))
         assert interval.lower == -inf
         assert interval.upper == inf
         assert not interval.lower_inc
         assert not interval.upper_inc
 
-    def test_supports_strings_with_spaces(self):
+    def test_supports_strings_with_spaces(self) -> None:
         interval = IntInterval.from_string('1 - 3')
         assert interval.lower == 1
         assert interval.upper == 3
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_supports_strings_with_bounds(self):
+    def test_supports_strings_with_bounds(self) -> None:
         interval = IntInterval.from_string('[1, 3]')
         assert interval.lower == 1
         assert interval.upper == 3
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_step_argument_for_from_string(self):
+    def test_step_argument_for_from_string(self) -> None:
         interval = IntInterval.from_string('[2,)', step=2)
         assert interval.lower == 2
         assert interval.upper == inf
         assert interval.step == 2
 
-    def test_empty_string_as_upper_bound(self):
+    def test_empty_string_as_upper_bound(self) -> None:
         interval = IntInterval.from_string('[1,)')
         assert interval.lower == 1
         assert interval.upper == inf
         assert interval.lower_inc
         assert not interval.upper_inc
 
-    def test_empty_string_as_lower_bound(self):
+    def test_empty_string_as_lower_bound(self) -> None:
         interval = IntInterval.from_string('[,1)')
         assert interval.lower == -inf
         assert interval.upper == 1
         assert interval.lower_inc
         assert not interval.upper_inc
 
-    def test_supports_exact_ranges_as_strings(self):
+    def test_supports_exact_ranges_as_strings(self) -> None:
         interval = IntInterval.from_string('3')
         assert interval.lower == 3
         assert interval.upper == 3
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_supports_integers(self):
+    def test_supports_integers(self) -> None:
         interval = IntInterval(3)
         assert interval.lower.__class__ == int
         assert interval.lower == 3
@@ -117,35 +119,35 @@ class TestIntervalInit(object):
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_supports_character_intervals(self):
+    def test_supports_character_intervals(self) -> None:
         interval = CharacterInterval(('a', 'z'))
         assert interval.lower == 'a'
         assert interval.upper == 'z'
         assert not interval.lower_inc
         assert not interval.upper_inc
 
-    def test_supports_characters_from_strings(self):
+    def test_supports_characters_from_strings(self) -> None:
         interval = CharacterInterval.from_string('A-Z')
         assert interval.lower == 'A'
         assert interval.upper == 'Z'
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_supports_characters_with_spaces(self):
+    def test_supports_characters_with_spaces(self) -> None:
         interval = CharacterInterval.from_string('A - Z')
         assert interval.lower == 'A'
         assert interval.upper == 'Z'
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_empty_string_as_upper_character_bound(self):
+    def test_empty_string_as_upper_character_bound(self) -> None:
         interval = CharacterInterval.from_string('[a,)')
         assert interval.lower == 'a'
         assert interval.upper == inf
         assert interval.lower_inc
         assert not interval.upper_inc
 
-    def test_empty_string_as_lower_bound_for_char_interval(self):
+    def test_empty_string_as_lower_bound_for_char_interval(self) -> None:
         interval = CharacterInterval.from_string('[,a)')
         assert interval.lower == -inf
         assert interval.upper == 'a'
@@ -162,7 +164,12 @@ class TestIntervalInit(object):
             ('-5', -5, -5)
         )
     )
-    def test_hyphen_format(self, number_range, lower, upper):
+    def test_hyphen_format(
+        self,
+        number_range: str,
+        lower: Any,
+        upper: Any
+    ) -> None:
         interval = IntInterval.from_string(number_range)
         assert interval.lower == lower
         assert interval.upper == upper
@@ -180,9 +187,9 @@ class TestIntervalInit(object):
     )
     def test_raises_exception_for_badly_constructed_range(
         self,
-        constructor,
-        number_range
-    ):
+        constructor: Type[AbstractInterval],
+        number_range: Sequence[Any]
+    ) -> None:
         with raises(RangeBoundsException):
             constructor(number_range)
 
@@ -200,5 +207,9 @@ class TestTypeGuessing(object):
             (('a', 'e'), str),
         )
     )
-    def test_guesses_types(self, number_range, type):
+    def test_guesses_types(
+        self,
+        number_range: Any,
+        type: Type[object]
+    ) -> None:
         assert Interval(number_range).type == type
