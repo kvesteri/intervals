@@ -55,9 +55,9 @@ def py2round(value: Any) -> float:
     Python 3 also returns an int; Python 2 returns a float.
     """
     if value > 0:
-        return float(floor(float(value)+0.5))
+        return float(floor(float(value) + 0.5))
     else:
-        return float(ceil(float(value)-0.5))
+        return float(ceil(float(value) - 0.5))
 
 
 def canonicalize_lower(
