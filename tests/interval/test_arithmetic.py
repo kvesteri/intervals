@@ -1,7 +1,7 @@
 
 import pytest
 
-from intervals import IntInterval
+from intervals import FloatInterval, IntInterval
 
 
 class TestArithmeticOperators:
@@ -77,6 +77,33 @@ class TestArithmeticFunctions:
         result: list[int],
     ) -> None:
         assert first.lub(second) == IntInterval(result)
+
+    @pytest.mark.parametrize(('first', 'second', 'glb', 'lub'), (
+        # Each bound keeps the inclusiveness of the interval it came from.
+        ('[2, 10]', '(1, 9)', '(1, 9)', '[2, 10]'),
+        ('(2, 10)', '[1, 9]', '[1, 9]', '(2, 10)'),
+        ('[1, 10)', '(2, 9]', '[1, 9]', '(2, 10)'),
+        # At equal values, a closed lower bound is lower than an open one,
+        # and a closed upper bound is higher than an open one.
+        ('[1, 5]', '(1, 5)', '[1, 5)', '(1, 5]'),
+        ('(1, 5)', '[1, 5]', '[1, 5)', '(1, 5]'),
+        ('[1, 5)', '[1, 5)', '[1, 5)', '[1, 5)'),
+    ))
+    def test_glb_and_lub_inclusiveness(
+        self,
+        first: str,
+        second: str,
+        glb: str,
+        lub: str,
+    ) -> None:
+        # Regression test for #35: the inclusiveness of each bound came from
+        # the wrong interval.
+        a = FloatInterval.from_string(first)
+        b = FloatInterval.from_string(second)
+        assert a.glb(b) == FloatInterval.from_string(glb)
+        assert b.glb(a) == FloatInterval.from_string(glb)
+        assert a.lub(b) == FloatInterval.from_string(lub)
+        assert b.lub(a) == FloatInterval.from_string(lub)
 
     @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
