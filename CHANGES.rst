@@ -33,6 +33,7 @@ Unreleased
 - All empty intervals of the same type, such as ``IntInterval('[5, 5)')`` and ``IntInterval('(2, 3)')``, are now equal and hash equal, and the docs explain that ``&`` of intervals that only touch is empty (#43)
 - Fixed equal discrete intervals, such as ``IntInterval([1, 4])`` and ``IntInterval('[1, 5)')``, having different hashes
 - ``canonicalize()`` no longer changes the inclusiveness of infinite bounds, which changed whether the interval held infinity. As a result, intervals that differ only in whether they hold infinity are no longer equal: ``IntInterval([1, inf]) != IntInterval.at_least(1)`` (#37)
+- ``DateInterval.from_string()`` and ``DateTimeInterval.from_string()`` now parse ISO 8601 bounds, such as ``'[2000-01-01, 2000-02-01)'``; before they always raised ``TypeError`` (#45)
 
 
 0.9.1 (2020-12-31)

@@ -1156,11 +1156,39 @@ class DateInterval(AbstractInterval[date, timedelta]):
     step: timedelta | None = timedelta(days=1)
     type = date
 
+    @override
+    def coerce_string(self, value: str) -> date:
+        """
+        Parse an ISO 8601 date such as ``'2000-01-31'``.
+
+            >>> DateInterval.from_string('[2000-01-01, 2000-02-01)')
+            DateInterval('[2000-01-01, 2000-02-01)')
+
+        Returns:
+            The date.
+
+        """
+        return date.fromisoformat(value)
+
 
 class DateTimeInterval(AbstractInterval[datetime, timedelta]):
     """An interval of datetimes."""
 
     type = datetime
+
+    @override
+    def coerce_string(self, value: str) -> datetime:
+        """
+        Parse an ISO 8601 datetime such as ``'2000-01-31 12:30:00'``.
+
+            >>> DateTimeInterval.from_string('[2000-01-01 08:00, 2000-01-02)')
+            DateTimeInterval('[2000-01-01 08:00:00, 2000-01-02 00:00:00)')
+
+        Returns:
+            The datetime.
+
+        """
+        return datetime.fromisoformat(value)
 
 
 class FloatInterval(NumberInterval[float, float]):
