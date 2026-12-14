@@ -5,6 +5,7 @@ import pytest
 from infinity import inf
 
 from intervals import (
+    CharacterInterval,
     DateInterval,
     FloatInterval,
     IllegalArgumentError,
@@ -47,6 +48,26 @@ class TestComparisonOperators:
     ))
     def test_ne_operator(self, comparison: bool, result: bool) -> None:
         assert comparison is result
+
+    @pytest.mark.parametrize(('interval1', 'interval2'), (
+        (IntInterval.from_string(''), CharacterInterval.from_string('')),
+        (IntInterval([1, 2]), FloatInterval([1, 2])),
+        (
+            DateInterval([date(2000, 1, 1), date(2000, 1, 2)]),
+            IntInterval([1, 2]),
+        ),
+    ))
+    def test_eq_is_symmetric_across_types(
+        self,
+        interval1: IntInterval | DateInterval,
+        interval2: CharacterInterval | FloatInterval | IntInterval,
+    ) -> None:
+        # Regression test for #34: a discrete interval compared to a
+        # continuous one raised TypeError instead of returning False.
+        assert (interval1 == interval2) is False
+        assert (interval2 == interval1) is False
+        assert (interval1 != interval2) is True
+        assert (interval2 != interval1) is True
 
     @pytest.mark.parametrize(('comparison', 'result'), (
         (IntInterval([1, 3]) > IntInterval([0, 2]), True),
