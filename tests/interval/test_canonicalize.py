@@ -62,3 +62,40 @@ def test_intervals_differing_in_infinity_are_not_equal() -> None:
 ))
 def test_length_of_unbounded_interval(interval: IntInterval) -> None:
     assert interval.length == inf
+
+
+@pytest.mark.parametrize(('args', 'kwargs', 'expected'), (
+    # Released SQLAlchemy-Utils calls canonicalize(value, True, True).
+    ((True, True), {}, '[2, 4]'),
+    ((False,), {}, '(1, 5)'),
+    ((False,), {'upper_inc': True}, '(1, 4]'),
+))
+def test_positional_flags_are_deprecated(
+    args: tuple[bool, ...],
+    kwargs: dict[str, bool],
+    expected: str,
+) -> None:
+    interval = IntInterval.from_string('(1, 5)')
+    with pytest.deprecated_call(match='keyword arguments'):
+        result = canonicalize(interval, *args, **kwargs)
+    assert str(result) == expected
+
+
+@pytest.mark.parametrize(('args', 'kwargs', 'message'), (
+    ((True, True, True), {}, 'at most 2'),
+    ((True,), {'lower_inc': False}, "multiple values for 'lower_inc'"),
+    ((True, False), {'upper_inc': True}, "multiple values for 'upper_inc'"),
+))
+def test_flags_given_twice_or_too_many(
+    args: tuple[bool, ...],
+    kwargs: dict[str, bool],
+    message: str,
+) -> None:
+    with pytest.raises(TypeError, match=message):
+        canonicalize(IntInterval([1, 5]), *args, **kwargs)
+
+
+@pytest.mark.filterwarnings('error')
+def test_keyword_flags_do_not_warn() -> None:
+    result = canonicalize(IntInterval([1, 4]), lower_inc=False)
+    assert str(result) == '(0, 5)'

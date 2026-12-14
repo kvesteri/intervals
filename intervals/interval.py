@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import operator
+import warnings
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import (
@@ -117,9 +118,9 @@ def canonicalize_upper[T: Comparable, D](
 
 def canonicalize[IntervalT: AbstractInterval[Any, Any]](
     interval: IntervalT,
-    *,
-    lower_inc: bool = True,
-    upper_inc: bool = False,
+    *args: bool,
+    lower_inc: bool | None = None,
+    upper_inc: bool | None = None,
 ) -> IntervalT:
     """
     Convert a discrete interval to an equivalent one with the given bounds.
@@ -131,14 +132,23 @@ def canonicalize[IntervalT: AbstractInterval[Any, Any]](
         >>> canonicalize(IntInterval((None, None)), upper_inc=True)
         IntInterval('(,)')
 
+    ``lower_inc`` defaults to ``True`` and ``upper_inc`` to ``False``.
+    Passing them positionally, as ``canonicalize(interval, True, True)``,
+    still works but is deprecated; released versions of SQLAlchemy-Utils
+    call it that way.
+
     Returns:
         An interval of the same class with ``lower_inc`` and ``upper_inc``
         as requested, or ``interval`` itself if it is empty.
 
     Raises:
-        TypeError: If ``interval`` is not discrete.
+        TypeError: If ``interval`` is not discrete, or the flags are given
+            more than once.
 
     """
+    lower_inc, upper_inc = _canonicalize_flags(
+        args, lower_inc=lower_inc, upper_inc=upper_inc,
+    )
     if not interval.discrete:
         msg = 'Only discrete ranges can be canonicalized'
         raise TypeError(msg)
@@ -153,6 +163,54 @@ def canonicalize[IntervalT: AbstractInterval[Any, Any]](
         [lower, upper],
         lower_inc=lower_inc,
         upper_inc=upper_inc,
+    )
+
+
+#: canonicalize()'s flags, in the order they may be passed positionally.
+_CANONICALIZE_FLAGS = ('lower_inc', 'upper_inc')
+
+
+def _canonicalize_flags(
+    args: tuple[bool, ...],
+    *,
+    lower_inc: bool | None,
+    upper_inc: bool | None,
+) -> tuple[bool, bool]:
+    """
+    Return canonicalize()'s flags, taking deprecated positional ones too.
+
+    Returns:
+        ``lower_inc`` and ``upper_inc``, with their defaults filled in.
+
+    Raises:
+        TypeError: If there are more than two positional flags, or a flag
+            is given both positionally and by keyword.
+
+    """
+    flags = {'lower_inc': lower_inc, 'upper_inc': upper_inc}
+    if args:
+        if len(args) > len(_CANONICALIZE_FLAGS):
+            msg = (
+                'canonicalize() takes at most 2 inclusiveness flags, '
+                f'{len(args)} were given'
+            )
+            raise TypeError(msg)
+        for name, value in zip(_CANONICALIZE_FLAGS, args, strict=False):
+            if flags[name] is not None:
+                msg = f'canonicalize() got multiple values for {name!r}'
+                raise TypeError(msg)
+            flags[name] = value
+        warnings.warn(
+            'Passing lower_inc and upper_inc to canonicalize() positionally '
+            'is deprecated; pass them as keyword arguments, for example '
+            'canonicalize(interval, lower_inc=True, upper_inc=True).',
+            DeprecationWarning,
+            stacklevel=3,
+        )
+    lower, upper = flags['lower_inc'], flags['upper_inc']
+    return (
+        True if lower is None else lower,
+        False if upper is None else upper,
     )
 
 
