@@ -1,8 +1,9 @@
-from typing import Any, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from typing import Any
 
 from .exc import IntervalException
 
-ParsedBounds = Tuple[Any, Any, bool, bool]
+ParsedBounds = tuple[Any, Any, bool, bool]
 
 
 def strip(a: str) -> str:
@@ -10,7 +11,7 @@ def strip(a: str) -> str:
 
 
 class IntervalStringParser:
-    def parse_string(self, value: str) -> Tuple[List[str], bool, bool]:
+    def parse_string(self, value: str) -> tuple[list[str], bool, bool]:
         if ',' not in value:
             return self.parse_hyphen_range(value)
         else:
@@ -18,7 +19,7 @@ class IntervalStringParser:
 
     def parse_bounded_range(
         self, value: str
-    ) -> Tuple[List[str], bool, bool]:
+    ) -> tuple[list[str], bool, bool]:
         values = value.strip()[1:-1].split(',')
         lower, upper = map(strip, values)
         return (
@@ -29,7 +30,7 @@ class IntervalStringParser:
 
     def parse_hyphen_range(
         self, value: str
-    ) -> Tuple[List[str], bool, bool]:
+    ) -> tuple[list[str], bool, bool]:
         """
         Parse hyphen ranges such as: 2 - 5, -2 - -1, -3 - 5
         """
@@ -48,7 +49,7 @@ class IntervalStringParser:
                 raise IntervalException(
                     'Unknown interval format given.'
                 )
-            values_copy = []  # type: List[str]
+            values_copy: list[str] = []
             for key, value in enumerate(values):
                 if value != '':
                     try:
@@ -79,16 +80,16 @@ class IntervalParser:
     def __call__(
         self,
         bounds: Any,
-        lower_inc: Optional[bool] = None,
-        upper_inc: Optional[bool] = None
-    ) -> List[Any]:
+        lower_inc: bool | None = None,
+        upper_inc: bool | None = None
+    ) -> list[Any]:
         if isinstance(bounds, (list, tuple)):
             values = self.parse_sequence(bounds)
         elif hasattr(bounds, 'lower') and hasattr(bounds, 'upper'):
             values = self.parse_object(bounds)
         else:
             values = self.parse_single_value(bounds)
-        result = list(values)  # type: List[Any]
+        result: list[Any] = list(values)
         if lower_inc is not None:
             result[2] = lower_inc
         if upper_inc is not None:

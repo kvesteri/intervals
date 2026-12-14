@@ -6,21 +6,13 @@ http://grouper.ieee.org/groups/1788/PositionPapers/overlapping.pdf
 https://en.wikipedia.org/wiki/Interval_(mathematics)
 """
 
-# -*- coding: utf-8 -*-
+import builtins
 import operator
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
-from typing import (
-    Any,
-    Callable,
-    cast,
-    Optional,
-    Tuple,
-    Type,
-    TYPE_CHECKING,
-    TypeVar
-)
+from typing import Any, cast, TYPE_CHECKING, TypeVar
 
 from infinity import inf, is_infinite
 
@@ -63,7 +55,7 @@ def py2round(value: Any) -> float:
 def canonicalize_lower(
     interval: 'AbstractInterval',
     inc: bool = True
-) -> Tuple[Any, bool]:
+) -> tuple[Any, bool]:
     if not interval.lower_inc and inc:
         return interval.lower + interval.step, True
     elif not inc and interval.lower_inc:
@@ -75,7 +67,7 @@ def canonicalize_lower(
 def canonicalize_upper(
     interval: 'AbstractInterval',
     inc: bool = False
-) -> Tuple[Any, bool]:
+) -> tuple[Any, bool]:
     if not interval.upper_inc and inc:
         return interval.upper - interval.step, True
     elif not inc and interval.upper_inc:
@@ -132,15 +124,15 @@ def coerce_interval(func: F) -> F:
 
 
 class AbstractInterval:
-    step = None  # type: Any
-    type = None  # type: Any
+    step: Any = None
+    type: Any = None
     parser = IntervalParser()
 
     def __init__(
         self,
         bounds: Any,
-        lower_inc: Optional[bool] = None,
-        upper_inc: Optional[bool] = None,
+        lower_inc: bool | None = None,
+        upper_inc: bool | None = None,
         step: Any = None
     ) -> None:
         """
@@ -210,8 +202,8 @@ class AbstractInterval:
         )
         self.lower = lower
         self.upper = upper
-        self.lower_inc = parsed_lower_inc  # type: bool
-        self.upper_inc = parsed_upper_inc  # type: bool
+        self.lower_inc: bool = parsed_lower_inc
+        self.upper_inc: bool = parsed_upper_inc
 
         if self.lower > self.upper:
             raise RangeBoundsException(
@@ -230,7 +222,7 @@ class AbstractInterval:
 
     @classmethod
     def open(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any
@@ -244,7 +236,7 @@ class AbstractInterval:
 
     @classmethod
     def closed(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any
@@ -258,7 +250,7 @@ class AbstractInterval:
 
     @classmethod
     def open_closed(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any
@@ -272,7 +264,7 @@ class AbstractInterval:
 
     @classmethod
     def closed_open(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any
@@ -286,7 +278,7 @@ class AbstractInterval:
 
     @classmethod
     def greater_than(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         lower_bound: Any,
         **kwargs: Any
     ) -> IntervalT:
@@ -299,7 +291,7 @@ class AbstractInterval:
 
     @classmethod
     def at_least(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         lower_bound: Any,
         **kwargs: Any
     ) -> IntervalT:
@@ -312,7 +304,7 @@ class AbstractInterval:
 
     @classmethod
     def less_than(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         upper_bound: Any,
         **kwargs: Any
     ) -> IntervalT:
@@ -325,7 +317,7 @@ class AbstractInterval:
 
     @classmethod
     def at_most(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         upper_bound: Any,
         **kwargs: Any
     ) -> IntervalT:
@@ -337,7 +329,7 @@ class AbstractInterval:
         )
 
     @classmethod
-    def all(cls: Type[IntervalT], **kwargs: Any) -> IntervalT:
+    def all(cls: builtins.type[IntervalT], **kwargs: Any) -> IntervalT:
         return cls(
             [-inf, inf],
             lower_inc=False,
@@ -347,7 +339,7 @@ class AbstractInterval:
 
     @classmethod
     def from_string(
-        cls: Type[IntervalT],
+        cls: builtins.type[IntervalT],
         bounds_string: str,
         **kwargs: Any
     ) -> IntervalT:
@@ -766,7 +758,7 @@ class AbstractInterval:
 
 
 class NumberInterval(AbstractInterval):
-    rounding_type = Decimal  # type: Any
+    rounding_type: Any = Decimal
 
     @override
     def round_value_by_step(self, value: Any) -> Any:
@@ -860,8 +852,8 @@ class IntervalFactory:
     def __call__(
         self,
         bounds: Any,
-        lower_inc: Optional[bool] = None,
-        upper_inc: Optional[bool] = None,
+        lower_inc: bool | None = None,
+        upper_inc: bool | None = None,
         step: Any = None
     ) -> AbstractInterval:
         for interval_class in self.interval_classes:

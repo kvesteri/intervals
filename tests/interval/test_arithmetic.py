@@ -1,4 +1,4 @@
-from typing import Any, List
+from typing import Any
 
 from pytest import mark
 
@@ -16,7 +16,7 @@ class TestArithmeticOperators:
         self,
         first: Any,
         second: Any,
-        result: List[int]
+        result: list[int]
     ) -> None:
         assert first + second == IntInterval(result)
 
@@ -29,7 +29,7 @@ class TestArithmeticOperators:
         self,
         first: Any,
         second: Any,
-        result: List[int]
+        result: list[int]
     ) -> None:
         assert first - second == IntInterval(result)
 
@@ -49,26 +49,26 @@ class TestArithmeticFunctions:
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [-2, 1])
     ))
-    def test_glb(self, first: Any, second: Any, result: List[int]) -> None:
+    def test_glb(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.glb(second) == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 3]),
         (IntInterval([-2, 2]), 1, [1, 2])
     ))
-    def test_lub(self, first: Any, second: Any, result: List[int]) -> None:
+    def test_lub(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.lub(second) == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [1, 1])
     ))
-    def test_inf(self, first: Any, second: Any, result: List[int]) -> None:
+    def test_inf(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.inf(second) == IntInterval(result)
 
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 3]),
         (IntInterval([-2, 2]), 1, [-2, 2])
     ))
-    def test_sup(self, first: Any, second: Any, result: List[int]) -> None:
+    def test_sup(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.sup(second) == IntInterval(result)

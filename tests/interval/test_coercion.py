@@ -1,4 +1,5 @@
-from typing import Any, List, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from infinity import inf
 from pytest import mark, raises
@@ -39,7 +40,7 @@ def test_bool(number_range: IntInterval, empty: bool) -> None:
     )
 )
 def test_int_with_single_point_interval(
-    number_range: List[int],
+    number_range: list[int],
     coerced_value: int
 ) -> None:
     assert int(IntInterval(number_range)) == coerced_value
@@ -65,7 +66,7 @@ def test_int_with_empty_interval(number_range: str) -> None:
     )
 )
 def test_int_with_interval_containing_multiple_points(
-    number_range: List[int]
+    number_range: list[int]
 ) -> None:
     with raises(TypeError):
         int(IntInterval(number_range))
