@@ -30,6 +30,8 @@ Unreleased
 - All number intervals now round to ``step`` in Decimal arithmetic, so ``FloatInterval`` gives the nearest float (``0.3``, not ``0.30000000000000004``) and rounding never gives ``-0``. Removed ``py2round()`` and the ``rounding_type`` class attribute
 - Discrete intervals with no value between them, such as ``IntInterval('(1, 2]')`` and ``IntInterval('[3, 5]')``, are now connected: ``is_connected()`` returns ``True``, ``|`` joins them and ``&`` gives an empty interval instead of raising ``IllegalArgumentError`` (#44)
 - ``IntInterval`` now accepts whole floats and Decimals such as ``3.0`` and ``Decimal('3.00')``; only values with a fractional part are rejected. ``Interval()`` still guesses a float interval for them (#56)
+- All empty intervals of the same type, such as ``IntInterval('[5, 5)')`` and ``IntInterval('(2, 3)')``, are now equal and hash equal, and the docs explain that ``&`` of intervals that only touch is empty (#43)
+- Fixed equal discrete intervals, such as ``IntInterval([1, 4])`` and ``IntInterval('[1, 5)')``, having different hashes
 
 
 0.9.1 (2020-12-31)
