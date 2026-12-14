@@ -8,6 +8,8 @@ Unreleased
 ^^^^^^^^^^
 
 - Added type annotations and a PEP 561 ``py.typed`` marker
+- Added Python 3.9 – 3.15 to the supported versions and test matrix
+- Moved CI from Travis to GitHub Actions
 
 
 0.9.1 (2020-12-31)

@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version:
+          - '3.9'
+          - '3.10'
+          - '3.11'
+          - '3.12'
+          - '3.13'
+          - '3.14'
+          - '3.15'
+          - 'pypy3.10'
+        include:
+          - os: ubuntu-22.04
+            python-version: '3.8'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+      - name: Install
+        run: pip install -e ".[test]"
+      - name: Lint
+        run: |
+          isort --check-only --diff intervals tests
+          flake8 intervals tests
+      - name: Type check
+        if: ${{ !startsWith(matrix.python-version, 'pypy') }}
+        run: mypy intervals
+      - name: Test
+        run: pytest --doctest-modules intervals tests
