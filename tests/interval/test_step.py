@@ -32,6 +32,25 @@ class TestStepWithFloats:
         assert interval.lower == 0
         assert interval.upper == 1
 
+    @pytest.mark.parametrize(('value', 'step', 'expected'), (
+        (0.34, 0.1, 0.3),
+        (-4.84, 0.1, -4.8),
+        (2.82, 0.3, 2.7),
+    ))
+    def test_step_rounding_gives_the_nearest_float(
+        self,
+        value: float,
+        step: float,
+        expected: float,
+    ) -> None:
+        # Rounding in float arithmetic gave 0.30000000000000004 and the like.
+        interval = FloatInterval([value, value], step=step)
+        assert interval.lower == expected
+
+    def test_rounding_to_zero_drops_the_sign(self) -> None:
+        interval = FloatInterval([-0.3, 2], step=1.0)
+        assert str(interval) == '[0.0, 2.0]'
+
 
 class TestStepWithDecimals:
     def test_decimals_with_step(self) -> None:
