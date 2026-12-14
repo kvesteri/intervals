@@ -1,12 +1,12 @@
 from typing import Any
 
-from pytest import mark
+import pytest
 
 from intervals import IntInterval
 
 
 class TestArithmeticOperators:
-    @mark.parametrize(('first', 'second', 'result'), (
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [2, 5]),
         (IntInterval([1, 3]), 1, [2, 4]),
         (1, IntInterval([1, 3]), [2, 4]),
@@ -20,7 +20,7 @@ class TestArithmeticOperators:
     ) -> None:
         assert first + second == IntInterval(result)
 
-    @mark.parametrize(('first', 'second', 'result'), (
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [-1, 2]),
         (IntInterval([1, 3]), 1, [0, 2]),
         (1, IntInterval([1, 3]), [-2, 0]),
@@ -45,28 +45,28 @@ class TestArithmeticOperators:
 
 
 class TestArithmeticFunctions:
-    @mark.parametrize(('first', 'second', 'result'), (
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [-2, 1]),
     ))
     def test_glb(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.glb(second) == IntInterval(result)
 
-    @mark.parametrize(('first', 'second', 'result'), (
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 3]),
         (IntInterval([-2, 2]), 1, [1, 2]),
     ))
     def test_lub(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.lub(second) == IntInterval(result)
 
-    @mark.parametrize(('first', 'second', 'result'), (
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [1, 1]),
     ))
     def test_inf(self, first: Any, second: Any, result: list[int]) -> None:
         assert first.inf(second) == IntInterval(result)
 
-    @mark.parametrize(('first', 'second', 'result'), (
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 3]),
         (IntInterval([-2, 2]), 1, [-2, 2]),
     ))

@@ -23,14 +23,6 @@ ignore = [
     # summary of a multi-line docstring on its second line.
     "incorrect-blank-line-before-class-docstring",  # D203
     "multiline-docstring-summary-on-separate-line",  # D212
-    # To do: test-suite rules.
-    "pytest-parametrize-values-wrong-type",  # PT007
-    "pytest-incorrect-pytest-import",  # PT013
-    "blanket-noqa",  # PGH004
-    "noqa-comments",  # RUF105
-    "float-equality-comparison",  # RUF069
-    "builtin-parameter-shadowing",  # A002
-    "call-datetime-without-tzinfo",  # DTZ001
     # To do: package cleanups.
     "unnecessary-else-after-return",  # RET505
     "duplicate-isinstance-call",  # SIM101
@@ -110,6 +102,10 @@ ignore = [
 [lint.flake8-quotes]
 # The code base uses single quotes; docstrings keep double quotes.
 inline-quotes = "single"
+
+[lint.flake8-pytest-style]
+# The tests list parametrize values as tuples.
+parametrize-values-type = "tuple"
 
 [lint.isort]
 known-first-party = ["intervals"]

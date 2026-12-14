@@ -1,9 +1,9 @@
-from pytest import mark
+import pytest
 
 from intervals import AbstractInterval, DecimalInterval, IntInterval
 
 
-@mark.parametrize(
+@pytest.mark.parametrize(
     ('interval1', 'interval2', 'result'),
     (
         (IntInterval([1, 3]), IntInterval([1, 3]), True),

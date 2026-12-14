@@ -3,8 +3,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+import pytest
 from infinity import inf
-from pytest import mark, raises
 
 from intervals import (
     AbstractInterval,
@@ -20,7 +20,7 @@ from intervals import (
 
 class TestIntervalInit:
     def test_string_as_constructor_param(self) -> None:
-        with raises(TypeError) as e:
+        with pytest.raises(TypeError) as e:
             FloatInterval('(0.2, 0.5)')
         assert (
             'First argument should be a list or tuple. If you wish to '
@@ -29,7 +29,7 @@ class TestIntervalInit:
         ) in str(e)
 
     def test_invalid_argument(self) -> None:
-        with raises(IllegalArgument) as e:
+        with pytest.raises(IllegalArgument) as e:
             FloatInterval((0, 0))
         assert (
             'The bounds may be equal only if at least one of the bounds is '
@@ -38,8 +38,8 @@ class TestIntervalInit:
 
     def test_floats(self) -> None:
         interval = FloatInterval((0.2, 0.5))
-        assert interval.lower == 0.2
-        assert interval.upper == 0.5
+        assert interval.lower == pytest.approx(0.2)
+        assert interval.upper == pytest.approx(0.5)
         assert not interval.lower_inc
         assert not interval.upper_inc
 
@@ -155,7 +155,7 @@ class TestIntervalInit:
         assert interval.lower_inc
         assert not interval.upper_inc
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('number_range', 'lower', 'upper'),
         (
             ('-2-2', -2, 2),
@@ -175,7 +175,7 @@ class TestIntervalInit:
         assert interval.lower == lower
         assert interval.upper == upper
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('constructor', 'number_range'),
         (
             (IntInterval, (3, 2)),
@@ -191,13 +191,13 @@ class TestIntervalInit:
         constructor: type[AbstractInterval],
         number_range: Sequence[Any],
     ) -> None:
-        with raises(RangeBoundsException):
+        with pytest.raises(RangeBoundsException):
             constructor(number_range)
 
 
 class TestTypeGuessing:
-    @mark.parametrize(
-        ('number_range', 'type'),
+    @pytest.mark.parametrize(
+        ('number_range', 'expected_type'),
         (
             ((2, 3), int),
             ([-6, 8], int),
@@ -211,6 +211,6 @@ class TestTypeGuessing:
     def test_guesses_types(
         self,
         number_range: Any,
-        type: type[object],
+        expected_type: type[object],
     ) -> None:
-        assert Interval(number_range).type == type
+        assert Interval(number_range).type == expected_type
