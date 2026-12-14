@@ -1,41 +1,89 @@
 """
-http://grouper.ieee.org/groups/1788/PositionPapers/ARITHYY.pdf
+Interval types for ranges of comparable values.
 
-http://grouper.ieee.org/groups/1788/PositionPapers/overlapping.pdf
+Background reading:
 
-https://en.wikipedia.org/wiki/Interval_(mathematics)
+- http://grouper.ieee.org/groups/1788/PositionPapers/ARITHYY.pdf
+- http://grouper.ieee.org/groups/1788/PositionPapers/overlapping.pdf
+- https://en.wikipedia.org/wiki/Interval_(mathematics)
 """
 
-import builtins
+from __future__ import annotations
+
+import contextlib
 import operator
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
-from typing import Any, cast, TYPE_CHECKING, TypeVar
+from typing import (
+    cast,
+    ClassVar,
+    Generic,
+    Protocol,
+    SupportsFloat,
+    TYPE_CHECKING,
+    TypeVar,
+)
 
-from infinity import inf, is_infinite
+from infinity import inf, Infinity, is_infinite
 
 from .exc import IllegalArgument, IntervalException, RangeBoundsException
 from .parser import IntervalParser, IntervalStringParser
 
-IntervalT = TypeVar('IntervalT', bound='AbstractInterval')
-F = TypeVar('F', bound=Callable[..., Any])
-
 if TYPE_CHECKING:
-    from typing_extensions import override
-else:
+    import builtins
+    from typing import Any
+
+    # typing.Self needs Python 3.11 and typing.override 3.12.
+    from typing_extensions import override, Self
+
+
+class Comparable(Protocol):
+    """A value that can be ordered against values of its own type."""
+
+    def __lt__(self, other: Self, /) -> bool:
+        """Return whether this value is less than ``other``."""
+        ...
+
+    def __le__(self, other: Self, /) -> bool:
+        """Return whether this value is at most ``other``."""
+        ...
+
+    def __gt__(self, other: Self, /) -> bool:
+        """Return whether this value is greater than ``other``."""
+        ...
+
+    def __ge__(self, other: Self, /) -> bool:
+        """Return whether this value is at least ``other``."""
+        ...
+
+
+#: The type of an interval's bounds.
+T = TypeVar('T', bound=Comparable)
+#: The type of the difference between two bounds, and of ``step``.
+D = TypeVar('D')
+IntervalT = TypeVar('IntervalT', bound='AbstractInterval[Any, Any]')
+S = TypeVar('S', bound='AbstractInterval[Any, Any]')
+R = TypeVar('R')
+F = TypeVar('F', bound=Callable[..., object])
+RoundingType = type[Decimal] | type[float]
+
+if not TYPE_CHECKING:
     # typing.override needs Python 3.12; this only marks methods for mypy.
-    def override(func):
+    def override(func: F) -> F:
+        """Return ``func`` unchanged; mypy reads the real decorator."""
         return func
 
 
-def is_number(number: Any) -> bool:
+def is_number(number: object) -> bool:
+    """Return whether ``number`` is a float, int or Decimal."""
     return isinstance(number, (float, int, Decimal))
 
 
-def py2round(value: Any) -> float:
-    """Round values as in Python 2, for Python 3 compatibility.
+def py2round(value: float | Decimal) -> float:
+    """
+    Round values as in Python 2, for Python 3 compatibility.
 
     All x.5 values are rounded away from zero.
 
@@ -45,53 +93,74 @@ def py2round(value: Any) -> float:
     round(3.5) is 4.
 
     Python 3 also returns an int; Python 2 returns a float.
+
+    Returns:
+        ``value`` rounded to the nearest integer, as a float.
+
     """
     if value > 0:
         return float(floor(float(value) + 0.5))
-    else:
-        return float(ceil(float(value) - 0.5))
+    return float(ceil(float(value) - 0.5))
 
 
 def canonicalize_lower(
-    interval: 'AbstractInterval',
-    inc: bool = True
-) -> tuple[Any, bool]:
+    interval: AbstractInterval[T, D],
+    *,
+    inc: bool = True,
+) -> tuple[object, bool]:
+    """Return the lower bound and flag, made inclusive if ``inc``."""
     if not interval.lower_inc and inc:
-        return interval.lower + interval.step, True
-    elif not inc and interval.lower_inc:
-        return interval.lower - interval.step, False
-    else:
-        return interval.lower, interval.lower_inc
+        return operator.add(interval.lower, interval.step), True
+    if not inc and interval.lower_inc:
+        return operator.sub(interval.lower, interval.step), False
+    return interval.lower, interval.lower_inc
 
 
 def canonicalize_upper(
-    interval: 'AbstractInterval',
-    inc: bool = False
-) -> tuple[Any, bool]:
+    interval: AbstractInterval[T, D],
+    *,
+    inc: bool = False,
+) -> tuple[object, bool]:
+    """Return the upper bound and flag, made inclusive if ``inc``."""
     if not interval.upper_inc and inc:
-        return interval.upper - interval.step, True
-    elif not inc and interval.upper_inc:
-        return interval.upper + interval.step, False
-    else:
-        return interval.upper, interval.upper_inc
+        return operator.sub(interval.upper, interval.step), True
+    if not inc and interval.upper_inc:
+        return operator.add(interval.upper, interval.step), False
+    return interval.upper, interval.upper_inc
 
 
 def canonicalize(
     interval: IntervalT,
+    # Public API: callers may pass lower_inc/upper_inc positionally.
+    # ruff: ignore[boolean-annotated-positional-parameter]
+    # ruff: ignore[boolean-positional-parameter-default]
     lower_inc: bool = True,
-    upper_inc: bool = False
+    # ruff: ignore[boolean-annotated-positional-parameter]
+    # ruff: ignore[boolean-positional-parameter-default]
+    upper_inc: bool = False,
 ) -> IntervalT:
     """
-    Convert equivalent discrete intervals to different representations.
+    Convert a discrete interval to an equivalent one with the given bounds.
+
+    For example, ``[1, 4]`` becomes ``[1, 5)`` with the default arguments.
+
+    Returns:
+        An interval of the same class with ``lower_inc`` and ``upper_inc``
+        as requested, or ``interval`` itself if it is empty.
+
+    Raises:
+        TypeError: If ``interval`` is not discrete.
+
     """
     if not interval.discrete:
-        raise TypeError('Only discrete ranges can be canonicalized')
+        msg = 'Only discrete ranges can be canonicalized'
+        raise TypeError(msg)
 
     if interval.empty:
         return interval
 
-    lower, lower_inc = canonicalize_lower(interval, lower_inc)
-    upper, upper_inc = canonicalize_upper(interval, upper_inc)
+    lower, lower_inc = canonicalize_lower(interval, inc=lower_inc)
+    upper, upper_inc = canonicalize_upper(interval, inc=upper_inc)
 
     return interval.__class__(
         [lower, upper],
@@ -100,44 +169,58 @@ def canonicalize(
     )
 
 
-def coerce_interval(func: F) -> F:
-    def wrapper(self: Any, arg: Any) -> Any:
+def coerce_interval(func: Callable[[S, S], R]) -> Callable[[S, object], R]:
+    """Make an operator method accept anything an interval can hold."""
+    def wrapper(self: S, arg: object) -> R:
+        # `arg in (inf, -inf)` would call inf.__eq__ first, which behaves
+        # differently, so arg stays on the left of ==.
         if (
-            isinstance(arg, list) or
-            isinstance(arg, tuple) or
-            isinstance(arg, self.type) or
-            isinstance(arg, type(self)) or
+            # ruff: ignore[repeated-equality-comparison]
+            isinstance(arg, (list, tuple, self.type, type(self))) or
             arg == inf or arg == -inf
         ):
             try:
                 if arg is not None:
                     arg = type(self)(arg)
-                return func(self, arg)
+                return func(self, cast('S', arg))
             except IntervalException:
-                return NotImplemented
-        try:
-            arg = type(self)(self.type(arg))
-        except (ValueError, TypeError, OverflowError):
-            pass
-        return func(self, arg)
-    return cast(F, wrapper)
+                return cast('R', NotImplemented)
+        with contextlib.suppress(ValueError, TypeError, OverflowError):
+            arg = type(self)(self.construct(arg))
+        # If arg couldn't be converted, the method gets it as it is and
+        # fails on it; __eq__ returns NotImplemented for it.
+        return func(self, cast('S', arg))
+    return wrapper
 
 
-class AbstractInterval:
-    step: Any = None
-    type: Any = None
-    parser = IntervalParser()
+# ruff: ignore[too-many-public-methods]: the interval API is public.
+class AbstractInterval(Generic[T, D]):
+    """
+    An interval between two comparable bounds.
+
+    ``T`` is the type of the bounds, which subclasses set as ``type``.
+    ``D`` is the type of the difference between two bounds; discrete
+    intervals set a ``step`` of that type.
+    """
+
+    step: D | None = None
+    type: builtins.type[T]
+    parser: ClassVar[IntervalParser] = IntervalParser()
+    _lower: T | Infinity
+    _upper: T | Infinity
 
     def __init__(
         self,
-        bounds: Any,
+        bounds: object,
+        # Public API: callers may pass lower_inc/upper_inc positionally.
+        # ruff: ignore[boolean-annotated-positional-parameter]
         lower_inc: bool | None = None,
+        # ruff: ignore[boolean-annotated-positional-parameter]
         upper_inc: bool | None = None,
-        step: Any = None
+        step: D | None = None,
     ) -> None:
         """
-        Parse given args and assign lower and upper bound for this number
-        range.
+        Create an interval from its bounds.
 
         1. Comma separated string argument::
 
@@ -187,18 +270,24 @@ class AbstractInterval:
             >>> range.upper
             30
 
+        Raises:
+            TypeError: If ``bounds`` is a string; use ``from_string``.
+            RangeBoundsException: If the lower bound is above the upper.
+            IllegalArgument: If the bounds are equal and both are open.
+
         """
         if isinstance(bounds, str):
-            raise TypeError(
+            msg = (
                 'First argument should be a list or tuple. If you wish to '
                 'initialize an interval from string, use from_string factory '
                 'method.'
             )
+            raise TypeError(msg)
 
         if step is not None:
             self.step = step
         lower, upper, parsed_lower_inc, parsed_upper_inc = self.parser(
-            bounds, lower_inc, upper_inc
+            bounds, lower_inc=lower_inc, upper_inc=upper_inc,
         )
         self.lower = lower
         self.upper = upper
@@ -208,202 +297,244 @@ class AbstractInterval:
         if self.lower > self.upper:
             raise RangeBoundsException(
                 self.lower,
-                self.upper
+                self.upper,
             )
         if (
             self.lower == self.upper and
             not self.lower_inc and
             not self.upper_inc
         ):
-            raise IllegalArgument(
+            msg = (
                 'The bounds may be equal only if at least one of the bounds '
                 'is closed.'
             )
+            raise IllegalArgument(msg)
 
     @classmethod
     def open(
-        cls: builtins.type[IntervalT],
-        lower_bound: Any,
-        upper_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval that excludes both bounds."""
         return cls(
             [lower_bound, upper_bound],
             lower_inc=False,
             upper_inc=False,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def closed(
-        cls: builtins.type[IntervalT],
-        lower_bound: Any,
-        upper_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval that includes both bounds."""
         return cls(
             [lower_bound, upper_bound],
             lower_inc=True,
             upper_inc=True,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def open_closed(
-        cls: builtins.type[IntervalT],
-        lower_bound: Any,
-        upper_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval that excludes the lower bound only."""
         return cls(
             [lower_bound, upper_bound],
             lower_inc=False,
             upper_inc=True,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def closed_open(
-        cls: builtins.type[IntervalT],
-        lower_bound: Any,
-        upper_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval that excludes the upper bound only."""
         return cls(
             [lower_bound, upper_bound],
             lower_inc=True,
             upper_inc=False,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def greater_than(
-        cls: builtins.type[IntervalT],
-        lower_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        lower_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval of the values above ``lower_bound``."""
         return cls(
             [lower_bound, inf],
             lower_inc=False,
             upper_inc=False,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def at_least(
-        cls: builtins.type[IntervalT],
-        lower_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        lower_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval of the values from ``lower_bound`` up."""
         return cls(
             [lower_bound, inf],
             lower_inc=True,
             upper_inc=False,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def less_than(
-        cls: builtins.type[IntervalT],
-        upper_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        upper_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval of the values below ``upper_bound``."""
         return cls(
             [-inf, upper_bound],
             lower_inc=False,
             upper_inc=False,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def at_most(
-        cls: builtins.type[IntervalT],
-        upper_bound: Any,
-        **kwargs: Any
-    ) -> IntervalT:
+        cls,
+        upper_bound: object,
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval of the values up to ``upper_bound``."""
         return cls(
             [-inf, upper_bound],
             lower_inc=False,
             upper_inc=True,
-            **kwargs
+            step=step,
         )
 
     @classmethod
-    def all(cls: builtins.type[IntervalT], **kwargs: Any) -> IntervalT:
+    def all(cls, *, step: D | None = None) -> Self:
+        """Create an interval that contains every value."""
         return cls(
             [-inf, inf],
             lower_inc=False,
             upper_inc=False,
-            **kwargs
+            step=step,
         )
 
     @classmethod
     def from_string(
-        cls: builtins.type[IntervalT],
+        cls,
         bounds_string: str,
-        **kwargs: Any
-    ) -> IntervalT:
+        *,
+        step: D | None = None,
+    ) -> Self:
+        """Create an interval from a string, such as ``'[1, 5)'``."""
         return cls(
             *IntervalStringParser().parse_string(bounds_string),
-            **kwargs
+            step=step,
         )
 
-    def copy_args(self, interval: 'AbstractInterval') -> None:
+    def copy_args(self, interval: AbstractInterval[T, D]) -> None:
+        """Copy the bounds, inclusiveness and type of ``interval``."""
         self.lower_inc = interval.lower_inc
         self.upper_inc = interval.upper_inc
         self.lower = interval.lower
         self.upper = interval.upper
         self.type = interval.type
 
-    def coerce_value(self, value: Any) -> Any:
+    def coerce_value(self, value: object) -> object:
+        """Convert a bound to ``type``; ``None`` and ``''`` mean unbounded."""
+        # `not value` would also catch 0.
+        # ruff: ignore[compare-to-empty-string]
         if value is None or value == '':
             return None
-        elif is_infinite(value):
+        if is_infinite(value) or isinstance(value, self.type):
             return value
-        elif isinstance(value, self.type):
-            return value
-        elif isinstance(value, str):
+        if isinstance(value, str):
             return self.coerce_string(value)
-        else:
-            return self.coerce_obj(value)
+        return self.coerce_obj(value)
 
-    def coerce_string(self, value: str) -> Any:
-        return self.type(value)
+    def coerce_string(self, value: str) -> object:
+        """Convert a string bound to ``type``."""
+        return self.construct(value)
 
-    def coerce_obj(self, obj: Any) -> Any:
-        return self.type(obj)
+    def coerce_obj(self, obj: object) -> object:
+        """Convert a bound that isn't a string to ``type``."""
+        return self.construct(obj)
+
+    def construct(self, value: object) -> T:
+        """Return ``type(value)``."""
+        # mypy can't call type[T] when T is only known to be comparable.
+        construct = cast('Callable[[object], T]', self.type)
+        return construct(value)
 
     @property
-    def lower(self) -> Any:
+    def lower(self) -> T | Infinity:
+        """The lower bound, or ``-inf`` if there is none."""
         return self._lower
 
     @lower.setter
-    def lower(self, value: Any) -> None:
-        value = self.coerce_value(value)
-        if value is None:
+    def lower(self, value: object) -> None:
+        coerced = self.coerce_value(value)
+        if coerced is None:
             self._lower = -inf
         else:
-            self._lower = self.round_value_by_step(value)
+            # The coerce_* hooks return the bound type, or leave values they
+            # can't convert as they are for the bound checks to reject.
+            self._lower = self.round_value_by_step(
+                cast('T | Infinity', coerced),
+            )
 
     @property
-    def upper(self) -> Any:
+    def upper(self) -> T | Infinity:
+        """The upper bound, or ``inf`` if there is none."""
         return self._upper
 
     @upper.setter
-    def upper(self, value: Any) -> None:
-        value = self.coerce_value(value)
-        if value is None:
+    def upper(self, value: object) -> None:
+        coerced = self.coerce_value(value)
+        if coerced is None:
             self._upper = inf
         else:
-            self._upper = self.round_value_by_step(value)
+            # The coerce_* hooks return the bound type, or leave values they
+            # can't convert as they are for the bound checks to reject.
+            self._upper = self.round_value_by_step(
+                cast('T | Infinity', coerced),
+            )
 
-    def round_value_by_step(self, value: Any) -> Any:
+    def round_value_by_step(  # ruff: ignore[unused-self]: subclass hook.
+        self, value: T | Infinity,
+    ) -> T | Infinity:
+        """Return ``value`` rounded to ``step``; subclasses do the rounding."""
         return value
 
     @property
     def is_open(self) -> bool:
         """
-        Return whether or not this object is an open interval.
+        Whether the interval excludes both of its bounds.
 
         Examples::
 
@@ -421,7 +552,7 @@ class AbstractInterval:
     @property
     def is_closed(self) -> bool:
         """
-        Return whether or not this object is a closed interval.
+        Whether the interval includes both of its bounds.
 
         Examples::
 
@@ -438,14 +569,15 @@ class AbstractInterval:
 
     @override
     def __str__(self) -> str:
-        return '%s%s,%s%s' % (
-            '[' if self.lower_inc else '(',
-            str(self.lower) if not is_infinite(self.lower) else '',
-            ' ' + str(self.upper) if not is_infinite(self.upper) else '',
-            ']' if self.upper_inc else ')'
-        )
+        """Return the interval in bracket notation, such as ``'[1, 5)'``."""
+        opening = '[' if self.lower_inc else '('
+        closing = ']' if self.upper_inc else ')'
+        lower = '' if is_infinite(self.lower) else str(self.lower)
+        upper = '' if is_infinite(self.upper) else f' {self.upper}'
+        return f'{opening}{lower},{upper}{closing}'
 
-    def equals(self, other: 'AbstractInterval') -> bool:
+    def equals(self, other: AbstractInterval[T, D]) -> bool:
+        """Return whether ``other`` has exactly the same bounds and type."""
         return (
             self.lower == other.lower and
             self.upper == other.upper and
@@ -456,7 +588,10 @@ class AbstractInterval:
 
     @override
     @coerce_interval
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: Self) -> bool:
+        """Return whether ``other`` denotes the same interval."""
+        # coerce_interval has turned other into an interval if it could;
+        # anything else fails on the attribute access below.
         try:
             if self.discrete:
                 return canonicalize(self).equals(canonicalize(other))
@@ -466,36 +601,43 @@ class AbstractInterval:
 
     @override
     def __hash__(self) -> int:
+        """Hash the bounds, their inclusiveness and the type."""
         return (
             self.upper,
             self.lower,
             self.upper_inc,
             self.lower_inc,
-            self.type
+            self.type,
         ).__hash__()
 
     @override
-    def __ne__(self, other: Any) -> bool:
+    def __ne__(self, other: object) -> bool:
+        """Return the negation of ``==``."""
         return not (self == other)
 
     @coerce_interval
-    def __gt__(self, other: Any) -> bool:
+    def __gt__(self, other: Self) -> bool:
+        """Return whether both bounds are above ``other``'s."""
         return bool(self.lower > other.lower and self.upper > other.upper)
 
     @coerce_interval
-    def __lt__(self, other: Any) -> bool:
+    def __lt__(self, other: Self) -> bool:
+        """Return whether both bounds are below ``other``'s."""
         return bool(self.lower < other.lower and self.upper < other.upper)
 
     @coerce_interval
-    def __ge__(self, other: Any) -> bool:
+    def __ge__(self, other: Self) -> bool:
+        """Return whether the intervals are equal or this one is greater."""
         return bool(self == other or self > other)
 
     @coerce_interval
-    def __le__(self, other: Any) -> bool:
+    def __le__(self, other: Self) -> bool:
+        """Return whether the intervals are equal or this one is less."""
         return bool(self == other or self < other)
 
     @coerce_interval
-    def __contains__(self, other: Any) -> bool:
+    def __contains__(self, other: Self) -> bool:
+        """Return whether ``other`` lies within this interval."""
         lower_op = (
             operator.le
             if self.lower_inc or not other.lower_inc
@@ -509,47 +651,48 @@ class AbstractInterval:
         )
         return bool(
             lower_op(self.lower, other.lower) and
-            upper_op(self.upper, other.upper)
+            upper_op(self.upper, other.upper),
         )
 
     @property
     def discrete(self) -> bool:
-        """
-        Return whether or not this interval is discrete.
-        """
+        """Whether the interval has a ``step``, so it holds discrete values."""
         return self.step is not None
 
     @property
-    def length(self) -> Any:
+    def length(self) -> D | Infinity | int:
+        """The distance between the bounds, measured between closed bounds."""
         if self.discrete:
             if not self:
                 return 0
             if not self.lower_inc or not self.upper_inc:
                 return canonicalize(
-                    self, lower_inc=True, upper_inc=True
+                    self, lower_inc=True, upper_inc=True,
                 ).length
-        return abs(self.upper - self.lower)
+        # Bounds subtract to D, which mypy can't express for a generic T.
+        distance = operator.sub(self.upper, self.lower)
+        return cast('D | Infinity', abs(distance))
 
     @property
-    def radius(self) -> Any:
+    def radius(self) -> float | Infinity:
+        """Half the length."""
         if self.length == inf:
             return inf
-        return float(self.length) / 2
+        # Only numeric intervals have a radius.
+        return float(cast('SupportsFloat', self.length)) / 2
 
     @property
     def degenerate(self) -> bool:
-        """
-        An interval is considered degenerate if it only contains one item or
-        if it is empty.
-        """
+        """Whether the bounds are equal, so it holds one value or none."""
         return bool(self.upper == self.lower)
 
     @property
     def empty(self) -> bool:
+        """Whether the interval contains no values."""
         if self.discrete and not self.degenerate:
-            return (
-                self.upper - self.lower == self.step
-                and not (self.upper_inc or self.lower_inc)
+            return bool(
+                operator.sub(self.upper, self.lower) == self.step
+                and not (self.upper_inc or self.lower_inc),
             )
         return (
             self.upper == self.lower
@@ -557,41 +700,54 @@ class AbstractInterval:
         )
 
     def __bool__(self) -> bool:
-        return not self.empty
-
-    def __nonzero__(self) -> bool:
+        """Return whether the interval contains any values."""
         return not self.empty
 
     @property
     def centre(self) -> float:
-        return float(self.lower + self.upper) / 2
+        """The midpoint between the bounds."""
+        # Only numeric intervals have a centre.
+        total = operator.add(self.lower, self.upper)
+        return float(cast('SupportsFloat', total)) / 2
 
     @override
     def __repr__(self) -> str:
-        return "%s(%r)" % (self.__class__.__name__, str(self))
+        """Return a representation such as ``IntInterval('[1, 5)')``."""
+        return f'{self.__class__.__name__}({str(self)!r})'
 
     @property
     def hyphenized(self) -> str:
+        """
+        The interval in hyphen notation, such as ``'1 - 5'``.
+
+        Raises:
+            TypeError: If the interval is not discrete.
+
+        """
         if not self.discrete:
-            raise TypeError('Only discrete intervals have hyphenized format.')
-        c = canonicalize(self, True, True)
+            msg = 'Only discrete intervals have hyphenized format.'
+            raise TypeError(msg)
+        c = canonicalize(self, lower_inc=True, upper_inc=True)
 
         if c.lower != c.upper:
-            return '%s -%s' % (
-                str(c.lower) if not is_infinite(c.lower) else '',
-                ' ' + str(c.upper) if not is_infinite(c.upper) else ''
-            )
+            lower = '' if is_infinite(c.lower) else str(c.lower)
+            upper = '' if is_infinite(c.upper) else f' {c.upper}'
+            return f'{lower} -{upper}'
         return str(c.lower)
 
     @coerce_interval
-    def __add__(self: IntervalT, other: Any) -> IntervalT:
+    def __add__(self, other: Self) -> Self:
         """
-        [a, b] + [c, d] = [a + c, b + d]
+        Add intervals: [a, b] + [c, d] = [a + c, b + d].
+
+        Returns:
+            The sum, as an interval of the same class.
+
         """
         return self.__class__(
             [
-                self.lower + other.lower,
-                self.upper + other.upper
+                operator.add(self.lower, other.lower),
+                operator.add(self.upper, other.upper),
             ],
             lower_inc=self.lower_inc if self < other else other.lower_inc,
             upper_inc=self.upper_inc if self > other else other.upper_inc,
@@ -600,39 +756,51 @@ class AbstractInterval:
     __radd__ = __add__
 
     @coerce_interval
-    def __sub__(self: IntervalT, other: Any) -> IntervalT:
+    def __sub__(self, other: Self) -> Self:
         """
-        Define the substraction operator.
+        Subtract intervals: [a, b] - [c, d] = [a - d, b - c].
 
-        [a, b] - [c, d] = [a - d, b - c]
+        Returns:
+            The difference, as an interval of the same class.
+
         """
         return self.__class__([
-            self.lower - other.upper,
-            self.upper - other.lower
+            operator.sub(self.lower, other.upper),
+            operator.sub(self.upper, other.lower),
         ])
 
     @coerce_interval
-    def glb(self: IntervalT, other: Any) -> IntervalT:
+    def glb(self, other: Self) -> Self:
         """
-        Return the greatest lower bound for given intervals.
+        Return the greatest lower bound of the intervals.
 
-        :param other: AbstractInterval instance
+        Args:
+            other: An interval, or anything an interval can be built from.
+
+        Returns:
+            The greatest lower bound, as an interval of the same class.
+
         """
         return self.__class__(
             [
                 min(self.lower, other.lower),
-                min(self.upper, other.upper)
+                min(self.upper, other.upper),
             ],
             lower_inc=self.lower_inc if self < other else other.lower_inc,
             upper_inc=self.upper_inc if self > other else other.upper_inc,
         )
 
     @coerce_interval
-    def lub(self: IntervalT, other: Any) -> IntervalT:
+    def lub(self, other: Self) -> Self:
         """
-        Return the least upper bound for given intervals.
+        Return the least upper bound of the intervals.
 
-        :param other: AbstractInterval instance
+        Args:
+            other: An interval, or anything an interval can be built from.
+
+        Returns:
+            The least upper bound, as an interval of the same class.
+
         """
         return self.__class__(
             [
@@ -644,42 +812,58 @@ class AbstractInterval:
         )
 
     @coerce_interval
-    def inf(self: IntervalT, other: Any) -> IntervalT:
+    def inf(self, other: Self) -> Self:
         """
-        Return the infimum of given intervals. This is the same as
-        intersection.
+        Return the infimum of the intervals, which is their intersection.
 
-        :param other: AbstractInterval instance
-        """
-        return self.__and__(other)
+        Args:
+            other: An interval, or anything an interval can be built from.
 
-    @coerce_interval
-    def sup(self: IntervalT, other: Any) -> IntervalT:
-        """
-        Return the supremum of given intervals. This is the same as union.
+        Returns:
+            The intersection, as an interval of the same class.
 
-        :param other: AbstractInterval instance
         """
-        return self.__or__(other)
+        return self & other
 
     @coerce_interval
-    def __rsub__(self: IntervalT, other: Any) -> IntervalT:
+    def sup(self, other: Self) -> Self:
+        """
+        Return the supremum of the intervals, which is their union.
+
+        Args:
+            other: An interval, or anything an interval can be built from.
+
+        Returns:
+            The union, as an interval of the same class.
+
+        """
+        return self | other
+
+    @coerce_interval
+    def __rsub__(self, other: Self) -> Self:
+        """Subtract this interval from ``other``."""
         return self.__class__([
-            other.lower - self.upper,
-            other.upper - self.lower
+            operator.sub(other.lower, self.upper),
+            operator.sub(other.upper, self.lower),
         ])
 
     def __and__(
-        self: IntervalT,
-        other: 'AbstractInterval'
-    ) -> IntervalT:
+        self,
+        other: AbstractInterval[T, D],
+    ) -> Self:
         """
-        Define the intersection operator
+        Intersect two connected intervals.
+
+        Returns:
+            The values in both intervals, as an interval of the same class.
+
+        Raises:
+            IllegalArgument: If the intervals are not connected.
+
         """
         if not self.is_connected(other):
-            raise IllegalArgument(
-                'Intersection is only supported for connected intervals.'
-            )
+            msg = 'Intersection is only supported for connected intervals.'
+            raise IllegalArgument(msg)
 
         lower = max(self.lower, other.lower)
         upper = min(self.upper, other.upper)
@@ -701,18 +885,26 @@ class AbstractInterval:
         return self.__class__(
             [lower, upper],
             lower_inc=lower_inc,
-            upper_inc=upper_inc
+            upper_inc=upper_inc,
         )
 
     def __or__(
-        self: IntervalT,
-        other: 'AbstractInterval'
-    ) -> IntervalT:
+        self,
+        other: AbstractInterval[T, D],
+    ) -> Self:
         """
-        Define the union operator
+        Unite two connected intervals.
+
+        Returns:
+            The values in either interval, as an interval of the same class.
+
+        Raises:
+            IllegalArgument: If the intervals are not connected.
+
         """
         if not self.is_connected(other):
-            raise IllegalArgument('Union is not continuous.')
+            msg = 'Union is not continuous.'
+            raise IllegalArgument(msg)
         lower = min(self.lower, other.lower)
         upper = max(self.upper, other.upper)
 
@@ -733,15 +925,14 @@ class AbstractInterval:
         return self.__class__(
             [lower, upper],
             lower_inc=lower_inc,
-            upper_inc=upper_inc
+            upper_inc=upper_inc,
         )
 
-    def is_connected(self, other: 'AbstractInterval') -> bool:
+    def is_connected(self, other: AbstractInterval[T, D]) -> bool:
         """
-        Returns ``True`` if there exists a (possibly empty) range which is
-        enclosed by both this range and other.
+        Return whether some, possibly empty, range is in both intervals.
 
-        Examples:
+        For example:
 
         * [1, 3] and [5, 7] are not connected
         * [5, 7] and [1, 3] are not connected
@@ -749,98 +940,166 @@ class AbstractInterval:
         * [1, 3) and [3, 5) are connected, because both enclose the empty range
           [3, 3)
         * [1, 3) and (3, 5) are not connected
+
+        Returns:
+            ``True`` if the intervals are connected.
+
         """
-        return self.upper > other.lower and other.upper > self.lower or (
+        return (self.upper > other.lower and other.upper > self.lower) or (
             self.upper == other.lower and (self.upper_inc or other.lower_inc)
         ) or (
             self.lower == other.upper and (self.lower_inc or other.upper_inc)
         )
 
 
-class NumberInterval(AbstractInterval):
-    rounding_type: Any = Decimal
+class NumberInterval(AbstractInterval[T, D]):
+    """An interval of numbers, rounded to ``step`` when one is set."""
+
+    rounding_type: ClassVar[RoundingType] = Decimal
 
     @override
-    def round_value_by_step(self, value: Any) -> Any:
+    def round_value_by_step(self, value: T | Infinity) -> T | Infinity:
+        """Return ``value`` rounded to a multiple of ``step``."""
         if self.step and not is_infinite(value):
-            return self.type(
-                self.rounding_type(self.step) *
-                self.rounding_type(
-                    py2round(
-                        self.rounding_type('1.0') /
-                        self.rounding_type(self.step) *
-                        self.rounding_type(value)
-                    )
-                )
+            kind = self.rounding_type
+            # The bounds and step are numbers of the interval's type, which
+            # mypy can't tell from T and D. operator does the arithmetic
+            # because kind is Decimal or float.
+            step = kind(cast('float | Decimal', self.step))
+            steps = py2round(
+                operator.mul(
+                    operator.truediv(kind('1.0'), step),
+                    kind(cast('float | Decimal', value)),
+                ),
             )
+            return self.construct(operator.mul(step, kind(steps)))
         return value
 
 
-class IntInterval(NumberInterval):
-    step = 1
+class IntInterval(NumberInterval[int, int]):
+    """An interval of integers."""
+
+    step: int | None = 1
     type = int
 
     @override
-    def coerce_obj(self, obj: Any) -> Any:
-        if isinstance(obj, float) or isinstance(obj, Decimal):
+    def coerce_obj(  # ruff: ignore[unused-self]: overrides the base hook.
+        self, obj: object,
+    ) -> object:
+        """
+        Convert ``obj`` to int, if that loses no decimal places.
+
+        Returns:
+            ``obj`` as an int, or unchanged if it isn't a float or Decimal.
+
+        Raises:
+            IntervalException: If ``obj`` has decimal places.
+
+        """
+        if isinstance(obj, (float, Decimal)):
             if str(int(obj)) != str(obj):
-                raise IntervalException(
-                    'Could not coerce %s to int. Decimal places would '
+                msg = (
+                    f'Could not coerce {obj} to int. Decimal places would '
                     'be lost.'
                 )
+                raise IntervalException(msg)
             return int(obj)
         return obj
 
     def __int__(self) -> int:
+        """
+        Return the single value of a degenerate interval.
+
+        Returns:
+            The value both bounds share.
+
+        Raises:
+            TypeError: If the interval is empty or holds more than one value.
+
+        """
         if self.empty:
-            raise TypeError('Empty intervals cannot be coerced to integers')
+            msg = 'Empty intervals cannot be coerced to integers'
+            raise TypeError(msg)
         if self.lower != self.upper:
-            raise TypeError(
+            msg = (
                 'Only intervals containing single point can be coerced to'
                 ' integers'
             )
-        return int(self.lower)
+            raise TypeError(msg)
+        lower = self.lower
+        if isinstance(lower, Infinity):
+            msg = 'Infinite intervals cannot be coerced to integers'
+            raise TypeError(msg)
+        return lower
 
 
-class DateInterval(AbstractInterval):
-    step = timedelta(days=1)
+class DateInterval(AbstractInterval[date, timedelta]):
+    """An interval of dates, with a step of one day."""
+
+    step: timedelta | None = timedelta(days=1)
     type = date
 
 
-class DateTimeInterval(AbstractInterval):
+class DateTimeInterval(AbstractInterval[datetime, timedelta]):
+    """An interval of datetimes."""
+
     type = datetime
 
 
-class FloatInterval(NumberInterval):
+class FloatInterval(NumberInterval[float, float]):
+    """An interval of floats."""
+
     type = float
-    rounding_type = float
+    rounding_type: ClassVar[RoundingType] = float
 
 
-class DecimalInterval(NumberInterval):
+class DecimalInterval(NumberInterval[Decimal, Decimal]):
+    """An interval of decimals."""
+
     type = Decimal
 
     @override
-    def round_value_by_step(self, value: Any) -> Any:
+    def round_value_by_step(
+        self, value: Decimal | Infinity,
+    ) -> Decimal | Infinity:
+        """Return ``value`` rounded to a multiple of ``step``."""
         if self.step and not is_infinite(value):
             return self.type(str(
                 float(self.step) *
-                py2round(1.0 / float(self.step) * float(value))
+                py2round(1.0 / float(self.step) * float(value)),
             ))
         return value
 
 
-class CharacterInterval(AbstractInterval):
+class CharacterInterval(AbstractInterval[str, None]):
+    """An interval of strings."""
+
     type = str
 
     @override
-    def coerce_obj(self, obj: Any) -> Any:
+    def coerce_obj(  # ruff: ignore[unused-self]: overrides the base hook.
+        self, obj: object,
+    ) -> object:
+        """
+        Accept ``obj`` only if it is a string.
+
+        Returns:
+            ``obj``, unchanged.
+
+        Raises:
+            IntervalException: If ``obj`` is not a string.
+
+        """
         if not isinstance(obj, str):
-            raise IntervalException('Type %s is not a string.')
+            msg = f'Type {obj.__class__.__name__} is not a string.'
+            raise IntervalException(msg)
         return obj
 
 
 class IntervalFactory:
-    interval_classes = [
+    """Create an interval of the first type that accepts the bounds."""
+
+    interval_classes: ClassVar[list[type[AbstractInterval[Any, Any]]]] = [
         CharacterInterval,
         IntInterval,
         FloatInterval,
@@ -851,35 +1110,60 @@ class IntervalFactory:
 
     def __call__(
         self,
-        bounds: Any,
+        bounds: object,
+        # Public API: callers may pass lower_inc/upper_inc positionally.
+        # ruff: ignore[boolean-annotated-positional-parameter]
         lower_inc: bool | None = None,
+        # ruff: ignore[boolean-annotated-positional-parameter]
         upper_inc: bool | None = None,
-        step: Any = None
-    ) -> AbstractInterval:
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """
+        Create an interval from bounds, guessing its type.
+
+        Returns:
+            An interval of the first class in ``interval_classes`` that
+            accepts the bounds.
+
+        Raises:
+            IntervalException: If no interval class accepts them.
+
+        """
         for interval_class in self.interval_classes:
             try:
                 return interval_class(
                     bounds,
                     lower_inc=lower_inc,
                     upper_inc=upper_inc,
-                    step=step
+                    step=step,
                 )
+            # ruff: ignore[try-except-in-loop]: try each class in turn.
             except (IntervalException, TypeError):
                 pass
-        raise IntervalException(
-            'Could not initialize interval.'
-        )
+        msg = 'Could not initialize interval.'
+        raise IntervalException(msg)
 
     @classmethod
-    def from_string(self, value: str) -> AbstractInterval:
-        for interval_class in self.interval_classes:
+    def from_string(cls, value: str) -> AbstractInterval[Any, Any]:
+        """
+        Create an interval from a string, guessing its type.
+
+        Returns:
+            An interval of the first class in ``interval_classes`` that
+            accepts the string.
+
+        Raises:
+            IntervalException: If no interval class accepts it.
+
+        """
+        for interval_class in cls.interval_classes:
             try:
                 return interval_class.from_string(value)
+            # ruff: ignore[try-except-in-loop]: try each class in turn.
             except (IntervalException, TypeError):
                 pass
-        raise IntervalException(
-            'Could not initialize interval.'
-        )
+        msg = 'Could not initialize interval.'
+        raise IntervalException(msg)
 
 
 Interval = IntervalFactory()

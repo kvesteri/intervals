@@ -1,21 +1,23 @@
-"""
+"""Packaging for intervals."""
+import re
+from pathlib import Path
+
+from setuptools import setup
+
+HERE = Path(__file__).resolve().parent
+
+LONG_DESCRIPTION = """
 intervals
 ---------
 
 Python tools for handling intervals (ranges of comparable objects).
 """
-import os
-import re
-
-from setuptools import setup
-
-HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def get_version():
-    filename = os.path.join(HERE, 'intervals', '__init__.py')
-    with open(filename) as f:
-        contents = f.read()
+def get_version() -> str:
+    """Read ``__version__`` from the package without importing it."""
+    init = HERE / 'intervals' / '__init__.py'
+    contents = init.read_text(encoding='utf-8')
     pattern = r"^__version__ = '(.*?)'$"
     return re.search(pattern, contents, re.MULTILINE).group(1)
 
@@ -24,8 +26,7 @@ extras_require = {
     'test': [
         'pytest>=2.2.3',
         'Pygments>=1.2',
-        'flake8>=2.4.0',
-        'isort>=4.2.2',
+        'ruff==0.17.7',
         'mypy>=0.790; platform_python_implementation == "CPython"',
     ],
 }
@@ -41,7 +42,7 @@ setup(
     description=(
         'Python tools for handling intervals (ranges of comparable objects).'
     ),
-    long_description=__doc__,
+    long_description=LONG_DESCRIPTION,
     packages=['intervals'],
     package_data={'intervals': ['py.typed']},
     zip_safe=False,
@@ -71,5 +72,5 @@ setup(
         'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
         'Topic :: Software Development :: Libraries :: Python Modules',
         'Typing :: Typed',
-    ]
+    ],
 )

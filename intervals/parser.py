@@ -1,97 +1,141 @@
+"""Parse interval bounds from strings, sequences and objects."""
+
 from collections.abc import Sequence
-from typing import Any
+from typing import cast, Protocol
 
 from .exc import IntervalException
 
-ParsedBounds = tuple[Any, Any, bool, bool]
+ParsedBounds = tuple[object, object, bool, bool]
+
+
+class IntervalLike(Protocol):
+    """An object with interval bounds, such as another interval."""
+
+    @property
+    def lower(self) -> object:
+        """The lower bound."""
+
+    @property
+    def upper(self) -> object:
+        """The upper bound."""
+
+    @property
+    def lower_inc(self) -> bool:
+        """Whether the lower bound is included."""
+
+    @property
+    def upper_inc(self) -> bool:
+        """Whether the upper bound is included."""
+
+
+# '-3 - -1' splits on '-' into four parts: ['', '3', '', '1'].
+_MAX_HYPHEN_PARTS = 4
 
 
 def strip(a: str) -> str:
+    """Return ``a`` without surrounding whitespace."""
     return a.strip()
 
 
 class IntervalStringParser:
+    """Parse intervals written as strings."""
+
     def parse_string(self, value: str) -> tuple[list[str], bool, bool]:
+        """Parse ``'[1, 5)'`` or ``'1 - 5'`` into bounds and flags."""
         if ',' not in value:
             return self.parse_hyphen_range(value)
-        else:
-            return self.parse_bounded_range(value)
+        return self.parse_bounded_range(value)
 
-    def parse_bounded_range(
-        self, value: str
-    ) -> tuple[list[str], bool, bool]:
+    @staticmethod
+    def parse_bounded_range(value: str) -> tuple[list[str], bool, bool]:
+        """Parse bracket notation such as ``'[1, 5)'``."""
         values = value.strip()[1:-1].split(',')
         lower, upper = map(strip, values)
         return (
             [lower, upper],
             value[0] == '[',
-            value[-1] == ']'
+            value[-1] == ']',
         )
 
-    def parse_hyphen_range(
-        self, value: str
-    ) -> tuple[list[str], bool, bool]:
+    @staticmethod
+    def parse_hyphen_range(value: str) -> tuple[list[str], bool, bool]:
         """
-        Parse hyphen ranges such as: 2 - 5, -2 - -1, -3 - 5
+        Parse hyphen ranges such as ``2 - 5``, ``-2 - -1`` and ``-3 - 5``.
+
+        Returns:
+            The lower and upper bound as strings, and two ``True`` flags:
+            hyphen ranges include both bounds.
+
+        Raises:
+            IntervalException: If the string has too many hyphens.
+
         """
-        values = value.strip().split('-')
-        values = list(map(strip, values))
-        if len(values) == 1:
-            lower = upper = value.strip()
-        elif len(values) == 2:
-            lower, upper = values
-            if lower == '':
+        parts = [strip(part) for part in value.strip().split('-')]
+        match parts:
+            case [single]:
+                lower = upper = single
+            case ['', number]:
                 # Parse range such as '-3'
-                upper = '-' + upper
-                lower = upper
-        else:
-            if len(values) > 4:
-                raise IntervalException(
-                    'Unknown interval format given.'
-                )
-            values_copy: list[str] = []
-            for key, value in enumerate(values):
-                if value != '':
-                    try:
-                        if values[key - 1] == '':
-                            value = '-' + value
-                    except IndexError:
-                        pass
-                    values_copy.append(value)
-            lower, upper = values_copy
+                lower = upper = '-' + number
+            case [lower, upper]:
+                pass
+            case _ if len(parts) > _MAX_HYPHEN_PARTS:
+                msg = 'Unknown interval format given.'
+                raise IntervalException(msg)
+            case _:
+                # Put back the minus signs that split() separated from
+                # negative numbers, as in '-2 - -1'.
+                numbers = [
+                    part if parts[key - 1] else '-' + part
+                    for key, part in enumerate(parts)
+                    if part
+                ]
+                lower, upper = numbers
 
         return [lower, upper], True, True
 
 
 class IntervalParser:
-    def parse_object(self, obj: Any) -> ParsedBounds:
+    """Turn the bounds given to an interval into bounds and flags."""
+
+    @staticmethod
+    def parse_object(obj: IntervalLike) -> ParsedBounds:
+        """Read the bounds and flags of an interval-like object."""
         return obj.lower, obj.upper, obj.lower_inc, obj.upper_inc
 
-    def parse_sequence(self, seq: Sequence[Any]) -> ParsedBounds:
+    @staticmethod
+    def parse_sequence(seq: Sequence[object]) -> ParsedBounds:
+        """Read bounds from a list (closed) or a tuple (open)."""
         lower, upper = seq
         if isinstance(seq, tuple):
             return lower, upper, False, False
-        else:
-            return lower, upper, True, True
+        return lower, upper, True, True
 
-    def parse_single_value(self, value: Any) -> ParsedBounds:
+    @staticmethod
+    def parse_single_value(value: object) -> ParsedBounds:
+        """Make a closed interval of the single value ``value``."""
         return value, value, True, True
 
     def __call__(
         self,
-        bounds: Any,
+        bounds: object,
+        *,
         lower_inc: bool | None = None,
-        upper_inc: bool | None = None
-    ) -> list[Any]:
+        upper_inc: bool | None = None,
+    ) -> ParsedBounds:
+        """Return ``(lower, upper, lower_inc, upper_inc)`` for ``bounds``."""
         if isinstance(bounds, (list, tuple)):
             values = self.parse_sequence(bounds)
         elif hasattr(bounds, 'lower') and hasattr(bounds, 'upper'):
-            values = self.parse_object(bounds)
+            # The other attributes are read too; objects without them fail
+            # with AttributeError, as before.
+            values = self.parse_object(cast('IntervalLike', bounds))
         else:
             values = self.parse_single_value(bounds)
-        result: list[Any] = list(values)
-        if lower_inc is not None:
-            result[2] = lower_inc
-        if upper_inc is not None:
-            result[3] = upper_inc
-        return result
+        lower, upper, parsed_lower_inc, parsed_upper_inc = values
+        return (
+            lower,
+            upper,
+            parsed_lower_inc if lower_inc is None else lower_inc,
+            parsed_upper_inc if upper_inc is None else upper_inc,
+        )

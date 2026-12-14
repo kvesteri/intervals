@@ -1,3 +1,5 @@
+"""Python tools for handling intervals (ranges of comparable objects)."""
+
 from .exc import IllegalArgument, IntervalException, RangeBoundsException
 from .interval import (
     AbstractInterval,
@@ -10,24 +12,24 @@ from .interval import (
     Interval,
     IntervalFactory,
     IntInterval,
-    NumberInterval
+    NumberInterval,
 )
 
 __all__ = (
     'AbstractInterval',
     'CharacterInterval',
-    'canonicalize',
     'DateInterval',
     'DateTimeInterval',
     'DecimalInterval',
     'FloatInterval',
+    'IllegalArgument',
+    'IntInterval',
     'Interval',
     'IntervalException',
     'IntervalFactory',
-    'IntInterval',
-    'IllegalArgument',
     'NumberInterval',
-    'RangeBoundsException'
+    'RangeBoundsException',
+    'canonicalize',
 )
 
 

@@ -16,6 +16,12 @@ Unreleased
 - Enabled all of mypy's optional checks
 - Enabled ruff's preview rules
 - Enabled every relevant ruff rule
+- Replaced isort and flake8 with ruff
+- Fixed the ``IntInterval`` and ``CharacterInterval`` coercion error messages, which contained a literal ``%s``
+- Removed the Python 2 ``__nonzero__`` method
+- Made the interval classes generic in their bound type, such as ``IntInterval`` being ``AbstractInterval[int, int]``, so type checkers see the types of bounds and results
+- The ``step`` parameter of the factory class methods, such as ``closed()`` and ``from_string()``, is now an explicit keyword argument instead of ``**kwargs``
+- ``IntervalParser`` now returns a tuple instead of a list
 
 
 0.9.1 (2020-12-31)

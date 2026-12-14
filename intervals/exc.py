@@ -1,20 +1,25 @@
-from typing import Any
+"""Exceptions raised by intervals."""
 
 
+# Renaming to an `Error` suffix would break the public API.
+# ruff: ignore[exception-class-without-error-suffix]
 class IntervalException(Exception):
-    pass
+    """Base class for interval errors."""
 
 
 class RangeBoundsException(IntervalException):
-    def __init__(self, min_value: Any, max_value: Any) -> None:
+    """The lower bound is greater than the upper bound."""
+
+    def __init__(self, min_value: object, max_value: object) -> None:
+        """Build the message from the two bounds."""
         super().__init__(
-            'Min value %s is bigger than max value %s.' % (
-                min_value,
-                max_value
-            )
+            f'Min value {min_value} is bigger than max value {max_value}.',
         )
 
 
 class IllegalArgument(IntervalException):
+    """An argument isn't valid for the operation."""
+
     def __init__(self, message: str) -> None:
+        """Store ``message``."""
         super(IntervalException, self).__init__(message)
