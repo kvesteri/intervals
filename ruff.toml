@@ -23,9 +23,9 @@ ignore = [
     # summary of a multi-line docstring on its second line.
     "incorrect-blank-line-before-class-docstring",  # D203
     "multiline-docstring-summary-on-separate-line",  # D212
-    # To do: typing rules.
-    "custom-type-var-for-self",  # PYI019
-    "any-eq-ne-annotation",  # PYI032
+    # Interval bounds are dynamically typed on purpose: one interval class
+    # mixes its bound type with infinity, and the factory accepts anything.
+    # Replacing Any would mean making the interval classes generic.
     "any-type",  # ANN401
     # To do: docstring rules.
     "undocumented-public-module",  # D100

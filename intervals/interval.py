@@ -6,7 +6,8 @@ http://grouper.ieee.org/groups/1788/PositionPapers/overlapping.pdf
 https://en.wikipedia.org/wiki/Interval_(mathematics)
 """
 
-import builtins
+from __future__ import annotations
+
 import contextlib
 import operator
 from collections.abc import Callable
@@ -24,7 +25,8 @@ IntervalT = TypeVar('IntervalT', bound='AbstractInterval')
 F = TypeVar('F', bound=Callable[..., Any])
 
 if TYPE_CHECKING:
-    from typing_extensions import override
+    # typing.Self needs Python 3.11 and typing.override 3.12.
+    from typing_extensions import override, Self
 else:
     # typing.override needs Python 3.12; this only marks methods for mypy.
     def override(func: F) -> F:
@@ -53,7 +55,7 @@ def py2round(value: Any) -> float:
 
 
 def canonicalize_lower(
-    interval: 'AbstractInterval',
+    interval: AbstractInterval,
     *,
     inc: bool = True,
 ) -> tuple[Any, bool]:
@@ -65,7 +67,7 @@ def canonicalize_lower(
 
 
 def canonicalize_upper(
-    interval: 'AbstractInterval',
+    interval: AbstractInterval,
     *,
     inc: bool = False,
 ) -> tuple[Any, bool]:
@@ -231,11 +233,11 @@ class AbstractInterval:
 
     @classmethod
     def open(
-        cls: builtins.type[IntervalT],
+        cls,
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=False,
@@ -245,11 +247,11 @@ class AbstractInterval:
 
     @classmethod
     def closed(
-        cls: builtins.type[IntervalT],
+        cls,
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=True,
@@ -259,11 +261,11 @@ class AbstractInterval:
 
     @classmethod
     def open_closed(
-        cls: builtins.type[IntervalT],
+        cls,
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=False,
@@ -273,11 +275,11 @@ class AbstractInterval:
 
     @classmethod
     def closed_open(
-        cls: builtins.type[IntervalT],
+        cls,
         lower_bound: Any,
         upper_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [lower_bound, upper_bound],
             lower_inc=True,
@@ -287,10 +289,10 @@ class AbstractInterval:
 
     @classmethod
     def greater_than(
-        cls: builtins.type[IntervalT],
+        cls,
         lower_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [lower_bound, inf],
             lower_inc=False,
@@ -300,10 +302,10 @@ class AbstractInterval:
 
     @classmethod
     def at_least(
-        cls: builtins.type[IntervalT],
+        cls,
         lower_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [lower_bound, inf],
             lower_inc=True,
@@ -313,10 +315,10 @@ class AbstractInterval:
 
     @classmethod
     def less_than(
-        cls: builtins.type[IntervalT],
+        cls,
         upper_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [-inf, upper_bound],
             lower_inc=False,
@@ -326,10 +328,10 @@ class AbstractInterval:
 
     @classmethod
     def at_most(
-        cls: builtins.type[IntervalT],
+        cls,
         upper_bound: Any,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             [-inf, upper_bound],
             lower_inc=False,
@@ -338,7 +340,7 @@ class AbstractInterval:
         )
 
     @classmethod
-    def all(cls: builtins.type[IntervalT], **kwargs: Any) -> IntervalT:
+    def all(cls, **kwargs: Any) -> Self:
         return cls(
             [-inf, inf],
             lower_inc=False,
@@ -348,16 +350,16 @@ class AbstractInterval:
 
     @classmethod
     def from_string(
-        cls: builtins.type[IntervalT],
+        cls,
         bounds_string: str,
         **kwargs: Any,
-    ) -> IntervalT:
+    ) -> Self:
         return cls(
             *IntervalStringParser().parse_string(bounds_string),
             **kwargs,
         )
 
-    def copy_args(self, interval: 'AbstractInterval') -> None:
+    def copy_args(self, interval: AbstractInterval) -> None:
         self.lower_inc = interval.lower_inc
         self.upper_inc = interval.upper_inc
         self.lower = interval.lower
@@ -453,7 +455,7 @@ class AbstractInterval:
         upper = '' if is_infinite(self.upper) else f' {self.upper}'
         return f'{opening}{lower},{upper}{closing}'
 
-    def equals(self, other: 'AbstractInterval') -> bool:
+    def equals(self, other: AbstractInterval) -> bool:
         return (
             self.lower == other.lower and
             self.upper == other.upper and
@@ -464,11 +466,14 @@ class AbstractInterval:
 
     @override
     @coerce_interval
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
+        # coerce_interval has turned other into an interval if it could;
+        # anything else fails on the attribute access below.
+        interval = cast('AbstractInterval', other)
         try:
             if self.discrete:
-                return canonicalize(self).equals(canonicalize(other))
-            return self.equals(other)
+                return canonicalize(self).equals(canonicalize(interval))
+            return self.equals(interval)
         except AttributeError:
             return NotImplemented
 
@@ -483,7 +488,7 @@ class AbstractInterval:
         ).__hash__()
 
     @override
-    def __ne__(self, other: Any) -> bool:
+    def __ne__(self, other: object) -> bool:
         return not (self == other)
 
     @coerce_interval
@@ -589,7 +594,7 @@ class AbstractInterval:
         return str(c.lower)
 
     @coerce_interval
-    def __add__(self: IntervalT, other: Any) -> IntervalT:
+    def __add__(self, other: Any) -> Self:
         """
         [a, b] + [c, d] = [a + c, b + d]
         """
@@ -605,7 +610,7 @@ class AbstractInterval:
     __radd__ = __add__
 
     @coerce_interval
-    def __sub__(self: IntervalT, other: Any) -> IntervalT:
+    def __sub__(self, other: Any) -> Self:
         """
         Define the substraction operator.
 
@@ -617,7 +622,7 @@ class AbstractInterval:
         ])
 
     @coerce_interval
-    def glb(self: IntervalT, other: Any) -> IntervalT:
+    def glb(self, other: Any) -> Self:
         """
         Return the greatest lower bound for given intervals.
 
@@ -633,7 +638,7 @@ class AbstractInterval:
         )
 
     @coerce_interval
-    def lub(self: IntervalT, other: Any) -> IntervalT:
+    def lub(self, other: Any) -> Self:
         """
         Return the least upper bound for given intervals.
 
@@ -649,37 +654,37 @@ class AbstractInterval:
         )
 
     @coerce_interval
-    def inf(self: IntervalT, other: Any) -> IntervalT:
+    def inf(self, other: Any) -> Self:
         """
         Return the infimum of given intervals. This is the same as
         intersection.
 
         :param other: AbstractInterval instance
         """
-        result: IntervalT = self & other
+        result: Self = self & other
         return result
 
     @coerce_interval
-    def sup(self: IntervalT, other: Any) -> IntervalT:
+    def sup(self, other: Any) -> Self:
         """
         Return the supremum of given intervals. This is the same as union.
 
         :param other: AbstractInterval instance
         """
-        result: IntervalT = self | other
+        result: Self = self | other
         return result
 
     @coerce_interval
-    def __rsub__(self: IntervalT, other: Any) -> IntervalT:
+    def __rsub__(self, other: Any) -> Self:
         return self.__class__([
             other.lower - self.upper,
             other.upper - self.lower,
         ])
 
     def __and__(
-        self: IntervalT,
-        other: 'AbstractInterval',
-    ) -> IntervalT:
+        self,
+        other: AbstractInterval,
+    ) -> Self:
         """
         Define the intersection operator
         """
@@ -711,9 +716,9 @@ class AbstractInterval:
         )
 
     def __or__(
-        self: IntervalT,
-        other: 'AbstractInterval',
-    ) -> IntervalT:
+        self,
+        other: AbstractInterval,
+    ) -> Self:
         """
         Define the union operator
         """
@@ -743,7 +748,7 @@ class AbstractInterval:
             upper_inc=upper_inc,
         )
 
-    def is_connected(self, other: 'AbstractInterval') -> bool:
+    def is_connected(self, other: AbstractInterval) -> bool:
         """
         Returns ``True`` if there exists a (possibly empty) range which is
         enclosed by both this range and other.
