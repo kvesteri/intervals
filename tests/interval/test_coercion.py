@@ -1,9 +1,10 @@
 from collections.abc import Sequence
+from decimal import Decimal
 
 import pytest
 from infinity import inf
 
-from intervals import IntInterval
+from intervals import IntervalError, IntInterval
 
 
 @pytest.mark.parametrize(('interval', 'string'), (
@@ -69,3 +70,26 @@ def test_int_with_interval_containing_multiple_points(
 ) -> None:
     with pytest.raises(TypeError):
         int(IntInterval(number_range))
+
+
+@pytest.mark.parametrize(('value', 'expected'), (
+    # Whole floats and Decimals are integers (#56).
+    (3.0, 3),
+    (-2.0, -2),
+    (Decimal('3.0'), 3),
+    (Decimal('3.00'), 3),
+    (Decimal('1E+2'), 100),
+))
+def test_int_interval_accepts_whole_numbers(
+    value: float | Decimal,
+    expected: int,
+) -> None:
+    interval = IntInterval([value, value])
+    assert interval.lower == expected
+    assert type(interval.lower) is int
+
+
+@pytest.mark.parametrize('value', (3.5, Decimal('3.5'), Decimal('0.1')))
+def test_int_interval_rejects_fractions(value: float | Decimal) -> None:
+    with pytest.raises(IntervalError, match=f'Could not coerce {value} '):
+        IntInterval([value, value])

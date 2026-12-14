@@ -1055,17 +1055,20 @@ class IntInterval(NumberInterval[int, int]):
         self, obj: object,
     ) -> object:
         """
-        Convert ``obj`` to int, if that loses no decimal places.
+        Convert ``obj`` to int, if it is a whole number.
+
+            >>> IntInterval([3.0, Decimal('5.00')])
+            IntInterval('[3, 5]')
 
         Returns:
             ``obj`` as an int, or unchanged if it isn't a float or Decimal.
 
         Raises:
-            IntervalError: If ``obj`` has decimal places.
+            IntervalError: If ``obj`` has a fractional part, such as 3.5.
 
         """
         if isinstance(obj, (float, Decimal)):
-            if str(int(obj)) != str(obj):
+            if obj != int(obj):
                 msg = (
                     f'Could not coerce {obj} to int. Decimal places would '
                     'be lost.'
@@ -1151,6 +1154,37 @@ class CharacterInterval(AbstractInterval[str, None]):
         return obj
 
 
+def _written_as_floats(bounds: object) -> bool:
+    """
+    Return whether the bounds are written with decimal places.
+
+    ``IntInterval`` accepts whole floats and Decimals such as ``3.0``, but
+    ``Interval([1.0, 2.0])`` should still guess a float interval.
+
+    Returns:
+        ``True`` if a finite bound is a float, or a Decimal that ``str()``
+        writes differently from the int it equals, such as ``2.0``.
+
+    """
+    try:
+        lower, upper, _, _ = AbstractInterval.parser(bounds)
+    except (AttributeError, TypeError, ValueError):
+        # Bounds the interval classes reject anyway. A plain string has
+        # lower() and upper() methods, so the parser takes it for an
+        # interval and fails on lower_inc.
+        return False
+    for value in (lower, upper):
+        if is_infinite(value):
+            continue
+        if isinstance(value, float):
+            return True
+        if isinstance(value, Decimal) and (
+            not value.is_finite() or str(int(value)) != str(value)
+        ):
+            return True
+    return False
+
+
 class IntervalFactory:
     """Create an interval of the first type that accepts the bounds."""
 
@@ -1182,7 +1216,10 @@ class IntervalFactory:
             IntervalError: If no interval class accepts them.
 
         """
+        written_as_floats = _written_as_floats(bounds)
         for interval_class in self.interval_classes:
+            if written_as_floats and issubclass(interval_class, IntInterval):
+                continue
             try:
                 return interval_class(
                     bounds,
