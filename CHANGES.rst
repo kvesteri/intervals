@@ -27,6 +27,7 @@ Unreleased
 - Fixed ``==`` raising ``TypeError`` when comparing a discrete interval with a continuous one; it now returns ``False`` both ways (#34)
 - Fixed ``glb()`` and ``lub()`` taking the inclusiveness of a bound from the wrong interval, and documented what they compute (#35)
 - Fixed ``DecimalInterval`` step rounding going through floats, which turned bounds such as ``Decimal('0.9')`` into ``Decimal('0.8999999999999999')`` (#57)
+- All number intervals now round to ``step`` in Decimal arithmetic, so ``FloatInterval`` gives the nearest float (``0.3``, not ``0.30000000000000004``) and rounding never gives ``-0``. Removed ``py2round()`` and the ``rounding_type`` class attribute
 
 
 0.9.1 (2020-12-31)

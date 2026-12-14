@@ -14,7 +14,6 @@ import contextlib
 import operator
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
-from math import ceil, floor
 from typing import (
     Any,
     cast,
@@ -56,34 +55,30 @@ class Comparable(Protocol):
         ...
 
 
-RoundingType = type[Decimal] | type[float]
-
-
 def is_number(number: object) -> bool:
     """Return whether ``number`` is a float, int or Decimal."""
     return isinstance(number, (float, int, Decimal))
 
 
-def py2round(value: float | Decimal) -> float:
+def _to_decimal(number: object) -> Decimal:
     """
-    Round values as in Python 2, for Python 3 compatibility.
-
-    All x.5 values are rounded away from zero.
-
-    In Python 3, this has changed to avoid bias: when x is even,
-    rounding is towards zero, when x is odd, rounding is away
-    from zero. Thus, in Python 3, round(2.5) results in 2,
-    round(3.5) is 4.
-
-    Python 3 also returns an int; Python 2 returns a float.
+    Convert a number to Decimal for step rounding.
 
     Returns:
-        ``value`` rounded to the nearest integer, as a float.
+        ``number`` as a Decimal. A float such as 0.3 becomes Decimal('0.3'),
+        not its exact binary value 0.299999999999999988897769753748...
+
+    Raises:
+        TypeError: If ``number`` isn't an int, float or Decimal, so that
+            ``Interval()`` moves on to the next interval type.
 
     """
-    if value > 0:
-        return float(floor(float(value) + 0.5))
-    return float(ceil(float(value) - 0.5))
+    if isinstance(number, float):
+        return Decimal(str(number))
+    if isinstance(number, (int, Decimal)):
+        return Decimal(number)
+    msg = f'Cannot round {number!r} to a step.'
+    raise TypeError(msg)
 
 
 def canonicalize_lower[T: Comparable, D](
@@ -994,25 +989,33 @@ class AbstractInterval[T: Comparable, D]:
 class NumberInterval[T: Comparable, D](AbstractInterval[T, D]):
     """An interval of numbers, rounded to ``step`` when one is set."""
 
-    rounding_type: ClassVar[RoundingType] = Decimal
-
     @override
     def round_value_by_step(self, value: T | Infinity) -> T | Infinity:
-        """Return ``value`` rounded to a multiple of ``step``."""
-        if self.step and not is_infinite(value):
-            kind = self.rounding_type
-            # The bounds and step are numbers of the interval's type, which
-            # mypy can't tell from T and D. operator does the arithmetic
-            # because kind is Decimal or float.
-            step = kind(cast('float | Decimal', self.step))
-            steps = py2round(
-                operator.mul(
-                    operator.truediv(kind('1.0'), step),
-                    kind(cast('float | Decimal', value)),
-                ),
-            )
-            return self.construct(operator.mul(step, kind(steps)))
-        return value
+        """
+        Return ``value`` rounded to the nearest multiple of ``step``.
+
+        The arithmetic is in Decimal, so values already on the step grid
+        stay exactly as they are. Halves round away from zero.
+
+            >>> DecimalInterval(
+            ...     [Decimal('0.3'), Decimal('0.9')], step=Decimal('0.3'),
+            ... ).upper
+            Decimal('0.9')
+
+        Returns:
+            The rounded value, or ``value`` itself if it is infinite or
+            there is no step.
+
+        """
+        if not self.step or is_infinite(value):
+            return value
+        step = _to_decimal(self.step)
+        steps = (_to_decimal(value) / step).to_integral_value(
+            rounding=ROUND_HALF_UP,
+        )
+        rounded = steps * step
+        # -0.3 rounds to Decimal('-0'); return zero without the sign.
+        return self.construct(rounded or abs(rounded))
 
 
 class IntInterval(NumberInterval[int, int]):
@@ -1089,44 +1092,12 @@ class FloatInterval(NumberInterval[float, float]):
     """An interval of floats."""
 
     type = float
-    rounding_type: ClassVar[RoundingType] = float
 
 
 class DecimalInterval(NumberInterval[Decimal, Decimal]):
     """An interval of decimals."""
 
     type = Decimal
-
-    @override
-    def round_value_by_step(
-        self, value: Decimal | Infinity,
-    ) -> Decimal | Infinity:
-        """
-        Return ``value`` rounded to the nearest multiple of ``step``.
-
-        The arithmetic is in Decimal, so values already on the step grid
-        stay exactly as they are. Halves round away from zero.
-
-            >>> DecimalInterval(
-            ...     [Decimal('0.3'), Decimal('0.9')], step=Decimal('0.3'),
-            ... ).upper
-            Decimal('0.9')
-
-        Returns:
-            The rounded value, or ``value`` itself if it is infinite or
-            there is no step.
-
-        """
-        if (
-            self.step and isinstance(value, Decimal)
-            and not is_infinite(value)
-        ):
-            # str() keeps a float step such as 0.3 from becoming
-            # 0.299999999999999988897769753748...
-            step = Decimal(str(self.step))
-            steps = (value / step).to_integral_value(rounding=ROUND_HALF_UP)
-            return steps * step
-        return value
 
 
 class CharacterInterval(AbstractInterval[str, None]):
