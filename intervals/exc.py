@@ -7,7 +7,7 @@ class IntervalException(Exception):
 
 class RangeBoundsException(IntervalException):
     def __init__(self, min_value: Any, max_value: Any) -> None:
-        super(RangeBoundsException, self).__init__(
+        super().__init__(
             'Min value %s is bigger than max value %s.' % (
                 min_value,
                 max_value

@@ -9,7 +9,7 @@ def strip(a: str) -> str:
     return a.strip()
 
 
-class IntervalStringParser(object):
+class IntervalStringParser:
     def parse_string(self, value: str) -> Tuple[List[str], bool, bool]:
         if ',' not in value:
             return self.parse_hyphen_range(value)
@@ -62,7 +62,7 @@ class IntervalStringParser(object):
         return [lower, upper], True, True
 
 
-class IntervalParser(object):
+class IntervalParser:
     def parse_object(self, obj: Any) -> ParsedBounds:
         return obj.lower, obj.upper, obj.lower_inc, obj.upper_inc
 

@@ -3,7 +3,7 @@ from infinity import inf
 from intervals import IntInterval
 
 
-class TestFactoryMethods(object):
+class TestFactoryMethods:
     def test_open(self) -> None:
         interval = IntInterval.open(12, 14, step=2)
         assert interval.lower == 12

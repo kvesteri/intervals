@@ -115,7 +115,7 @@ def coerce_interval(func: F) -> F:
     return cast(F, wrapper)
 
 
-class AbstractInterval(object):
+class AbstractInterval:
     step = None  # type: Any
     type = None  # type: Any
     parser = IntervalParser()
@@ -552,7 +552,7 @@ class AbstractInterval(object):
 
     @property
     def centre(self) -> float:
-        return float((self.lower + self.upper)) / 2
+        return float(self.lower + self.upper) / 2
 
     def __repr__(self) -> str:
         return "%s(%r)" % (self.__class__.__name__, str(self))
@@ -822,7 +822,7 @@ class CharacterInterval(AbstractInterval):
         return obj
 
 
-class IntervalFactory(object):
+class IntervalFactory:
     interval_classes = [
         CharacterInterval,
         IntInterval,

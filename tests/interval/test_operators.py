@@ -13,7 +13,7 @@ from intervals import (
 )
 
 
-class TestComparisonOperators(object):
+class TestComparisonOperators:
     @mark.parametrize(('comparison', 'result'), (
         (IntInterval([1, 3]) == IntInterval([1, 3]), True),
         (IntInterval([1, 3]) == IntInterval([1, 4]), False),
@@ -155,7 +155,7 @@ class TestComparisonOperators(object):
         assert contains_check is expected
 
 
-class TestDiscreteRangeComparison(object):
+class TestDiscreteRangeComparison:
     @mark.parametrize(('interval', 'interval2'), (
         ('[1, 3]', '[1, 4)'),
         ('(1, 5]', '[2, 5]'),
@@ -168,7 +168,7 @@ class TestDiscreteRangeComparison(object):
         )
 
 
-class TestBinaryOperators(object):
+class TestBinaryOperators:
     @mark.parametrize(('interval1', 'interval2', 'result'), (
         ('(2, 3]', '[3, 4)', IntInterval([3, 3])),
         ('(2, 10]', '[3, 40]', IntInterval([3, 10])),

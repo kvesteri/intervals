@@ -17,7 +17,7 @@ from intervals import (
 )
 
 
-class TestIntervalInit(object):
+class TestIntervalInit:
     def test_string_as_constructor_param(self) -> None:
         with raises(TypeError) as e:
             FloatInterval('(0.2, 0.5)')
@@ -113,7 +113,7 @@ class TestIntervalInit(object):
 
     def test_supports_integers(self) -> None:
         interval = IntInterval(3)
-        assert interval.lower.__class__ == int
+        assert interval.lower.__class__ is int
         assert interval.lower == 3
         assert interval.upper == 3
         assert interval.lower_inc
@@ -194,7 +194,7 @@ class TestIntervalInit(object):
             constructor(number_range)
 
 
-class TestTypeGuessing(object):
+class TestTypeGuessing:
     @mark.parametrize(
         ('number_range', 'type'),
         (
