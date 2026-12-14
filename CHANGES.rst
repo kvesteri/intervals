@@ -12,6 +12,7 @@ Unreleased
 - Moved CI from Travis to GitHub Actions
 - Made the package and test suite pass ``mypy --strict``
 - Added ruff linting to CI
+- Enabled all of mypy's optional checks
 
 
 0.9.1 (2020-12-31)
