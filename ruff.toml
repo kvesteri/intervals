@@ -37,12 +37,15 @@ ignore = [
     "boolean-annotated-positional-parameter",  # FBT001
     "too-many-public-methods",  # PLR0904
     "D1",  # Missing docstrings: test names describe the tests.
+    # Tests only unpickle data they have just pickled themselves.
+    "suspicious-pickle-import",  # S403
+    "suspicious-pickle-usage",  # S301
 ]
 
 [lint.pylint]
 # An interval has a large public API: its constructors, bounds, operators
 # and properties.
-max-public-methods = 50
+max-public-methods = 52
 
 [lint.flake8-quotes]
 # The code base uses single quotes; docstrings keep double quotes.
