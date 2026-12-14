@@ -189,9 +189,13 @@ class AbstractInterval(object):
 
         if step is not None:
             self.step = step
-        self.lower, self.upper, self.lower_inc, self.upper_inc = (
-            self.parser(bounds, lower_inc, upper_inc)
+        lower, upper, parsed_lower_inc, parsed_upper_inc = self.parser(
+            bounds, lower_inc, upper_inc
         )
+        self.lower = lower
+        self.upper = upper
+        self.lower_inc = parsed_lower_inc  # type: bool
+        self.upper_inc = parsed_upper_inc  # type: bool
 
         if self.lower > self.upper:
             raise RangeBoundsException(
