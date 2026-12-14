@@ -593,10 +593,25 @@ class AbstractInterval[T: Comparable, D]:
     @override
     @coerce_interval
     def __eq__(self, other: Self) -> bool:
-        """Return whether ``other`` denotes the same interval."""
+        """
+        Return whether ``other`` denotes the same interval.
+
+        Intervals are equal if they hold the same values, so all empty
+        intervals of a type are equal, whatever their bounds:
+
+            >>> IntInterval.from_string('[5, 5)') == IntInterval((2, 3))
+            True
+
+        Returns:
+            ``True`` if the intervals hold the same values, and
+            ``NotImplemented`` if ``other`` can't be made an interval.
+
+        """
         # coerce_interval has turned other into an interval if it could;
         # anything else fails on the attribute access below.
         try:
+            if self.empty or other.empty:
+                return self.empty and other.empty and self.type == other.type
             # Only discrete intervals can be canonicalized. A discrete and a
             # continuous interval differ in type, so equals() rejects them.
             if self.discrete and other.discrete:
@@ -607,14 +622,19 @@ class AbstractInterval[T: Comparable, D]:
 
     @override
     def __hash__(self) -> int:
-        """Hash the bounds, their inclusiveness and the type."""
-        return (
-            self.upper,
-            self.lower,
-            self.upper_inc,
-            self.lower_inc,
-            self.type,
-        ).__hash__()
+        """Hash the interval consistently with ``==``."""
+        if self.empty:
+            return hash((self.type, 'empty'))
+        # Equal discrete intervals, such as [1, 4] and [1, 5), have the same
+        # canonical form.
+        interval = canonicalize(self) if self.discrete else self
+        return hash((
+            interval.upper,
+            interval.lower,
+            interval.upper_inc,
+            interval.lower_inc,
+            interval.type,
+        ))
 
     @override
     def __ne__(self, other: object) -> bool:
@@ -900,8 +920,17 @@ class AbstractInterval[T: Comparable, D]:
         """
         Intersect two connected intervals.
 
+        Intervals that only touch have no values in common, so their
+        intersection is an empty interval. Check for one with ``.empty`` or
+        ``if interval:``.
+
+            >>> result = FloatInterval([0, 5]) & FloatInterval((5, 15))
+            >>> result.empty, bool(result)
+            (True, False)
+
         Returns:
             The values in both intervals, as an interval of the same class.
+            It may be empty.
 
         Raises:
             IllegalArgumentError: If the intervals are not connected.

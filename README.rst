@@ -326,6 +326,26 @@ An interval is empty if it contains no points:
     True
 
 
+Empty intervals are allowed: for example, intersecting two intervals that
+only touch gives one. Check for them with ``empty`` or ``bool()``.
+
+.. code-block:: python
+
+    >>> interval = FloatInterval([0, 5]) & FloatInterval((5, 15))
+    >>> interval.empty
+    True
+    >>> bool(interval)
+    False
+
+All empty intervals of the same type hold the same values, so they are
+equal, whatever their bounds:
+
+.. code-block:: python
+
+    >>> IntInterval.from_string('[5, 5)') == IntInterval((2, 3))
+    True
+
+
 Data type coercion
 ------------------
 

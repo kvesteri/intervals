@@ -272,3 +272,54 @@ class TestBinaryOperators:
             IntInterval.from_string(interval2) ==
             result
         )
+
+
+class TestEmptyIntervals:
+    # Regression tests for #43: empty intervals with different bounds were
+    # unequal, although they hold the same (no) values.
+    @pytest.mark.parametrize(('interval1', 'interval2'), (
+        (IntInterval.from_string('[5, 5)'), IntInterval.from_string('[3, 3)')),
+        (IntInterval.from_string('[5, 5)'), IntInterval((2, 3))),
+        (
+            FloatInterval.from_string('(5, 5]'),
+            FloatInterval.from_string('[1, 1)'),
+        ),
+        (
+            FloatInterval([0, 5]) & FloatInterval((5, 15)),
+            FloatInterval.from_string('[2, 2)'),
+        ),
+    ))
+    def test_empty_intervals_are_equal(
+        self,
+        interval1: IntInterval | FloatInterval,
+        interval2: IntInterval | FloatInterval,
+    ) -> None:
+        assert interval1 == interval2
+        assert (interval1 != interval2) is False
+        assert hash(interval1) == hash(interval2)
+        assert len({interval1, interval2}) == 1
+
+    def test_empty_intervals_of_different_types_are_not_equal(self) -> None:
+        empty_int = IntInterval.from_string('[5, 5)')
+        empty_float = FloatInterval.from_string('[5, 5)')
+        assert empty_int != empty_float
+        assert empty_float != empty_int
+
+    @pytest.mark.parametrize('other', (
+        IntInterval([5, 5]),
+        IntInterval([1, 9]),
+        5,
+    ))
+    def test_empty_interval_is_not_equal_to_non_empty(
+        self,
+        other: IntInterval | int,
+    ) -> None:
+        empty = IntInterval.from_string('[5, 5)')
+        assert empty != other
+        assert other != empty
+
+    def test_equal_discrete_intervals_hash_equal(self) -> None:
+        closed = IntInterval([1, 4])
+        half_open = IntInterval.from_string('[1, 5)')
+        assert closed == half_open
+        assert hash(closed) == hash(half_open)
