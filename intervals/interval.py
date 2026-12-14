@@ -87,6 +87,10 @@ def canonicalize_lower[T: Comparable, D](
     inc: bool = True,
 ) -> tuple[object, bool]:
     """Return the lower bound and flag, made inclusive if ``inc``."""
+    if is_infinite(interval.lower):
+        # -inf - step is still -inf, so only the flag would change, and
+        # with it whether the interval holds -inf (#37).
+        return interval.lower, interval.lower_inc
     if not interval.lower_inc and inc:
         return operator.add(interval.lower, interval.step), True
     if not inc and interval.lower_inc:
@@ -100,6 +104,10 @@ def canonicalize_upper[T: Comparable, D](
     inc: bool = False,
 ) -> tuple[object, bool]:
     """Return the upper bound and flag, made inclusive if ``inc``."""
+    if is_infinite(interval.upper):
+        # inf + step is still inf, so only the flag would change, and with
+        # it whether the interval holds inf (#37).
+        return interval.upper, interval.upper_inc
     if not interval.upper_inc and inc:
         return operator.sub(interval.upper, interval.step), True
     if not inc and interval.upper_inc:
@@ -117,6 +125,11 @@ def canonicalize[IntervalT: AbstractInterval[Any, Any]](
     Convert a discrete interval to an equivalent one with the given bounds.
 
     For example, ``[1, 4]`` becomes ``[1, 5)`` with the default arguments.
+    Infinite bounds keep their inclusiveness, so the result holds the same
+    values, infinity included or not:
+
+        >>> canonicalize(IntInterval((None, None)), upper_inc=True)
+        IntInterval('(,)')
 
     Returns:
         An interval of the same class with ``lower_inc`` and ``upper_inc``
@@ -691,7 +704,11 @@ class AbstractInterval[T: Comparable, D]:
         if self.discrete:
             if not self:
                 return 0
-            if not self.lower_inc or not self.upper_inc:
+            # canonicalize() closes finite bounds only; infinite ones keep
+            # their flag, and the distance to them is infinite anyway.
+            open_lower = not self.lower_inc and not is_infinite(self.lower)
+            open_upper = not self.upper_inc and not is_infinite(self.upper)
+            if open_lower or open_upper:
                 return canonicalize(
                     self, lower_inc=True, upper_inc=True,
                 ).length

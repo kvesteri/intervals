@@ -32,6 +32,7 @@ Unreleased
 - ``IntInterval`` now accepts whole floats and Decimals such as ``3.0`` and ``Decimal('3.00')``; only values with a fractional part are rejected. ``Interval()`` still guesses a float interval for them (#56)
 - All empty intervals of the same type, such as ``IntInterval('[5, 5)')`` and ``IntInterval('(2, 3)')``, are now equal and hash equal, and the docs explain that ``&`` of intervals that only touch is empty (#43)
 - Fixed equal discrete intervals, such as ``IntInterval([1, 4])`` and ``IntInterval('[1, 5)')``, having different hashes
+- ``canonicalize()`` no longer changes the inclusiveness of infinite bounds, which changed whether the interval held infinity. As a result, intervals that differ only in whether they hold infinity are no longer equal: ``IntInterval([1, inf]) != IntInterval.at_least(1)`` (#37)
 
 
 0.9.1 (2020-12-31)
