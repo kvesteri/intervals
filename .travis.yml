@@ -18,5 +18,6 @@ script:
     else
         isort --recursive --diff intervals tests && isort --recursive --check-only intervals tests
         flake8 intervals tests
+        if [[ $TRAVIS_PYTHON_VERSION == 3.8 ]]; then mypy intervals; fi
         py.test;
     fi

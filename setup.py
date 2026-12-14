@@ -27,6 +27,8 @@ extras_require = {
         'Pygments>=1.2',
         'flake8>=2.4.0',
         'isort>=4.2.2',
+        'mypy>=0.790; python_version >= "3.8" and '
+        'platform_python_implementation == "CPython"',
     ],
 }
 
@@ -43,6 +45,7 @@ setup(
     ),
     long_description=__doc__,
     packages=['intervals'],
+    package_data={'intervals': ['py.typed']},
     zip_safe=False,
     include_package_data=True,
     platforms='any',
@@ -65,6 +68,7 @@ setup(
         'Programming Language :: Python :: Implementation :: CPython',
         'Programming Language :: Python :: Implementation :: PyPy',
         'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
-        'Topic :: Software Development :: Libraries :: Python Modules'
+        'Topic :: Software Development :: Libraries :: Python Modules',
+        'Typing :: Typed',
     ]
 )

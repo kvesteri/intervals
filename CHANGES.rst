@@ -4,6 +4,12 @@ Changelog
 Here you can see the full list of changes between each intervals release.
 
 
+Unreleased
+^^^^^^^^^^
+
+- Added type annotations and a PEP 561 ``py.typed`` marker
+
+
 0.9.1 (2020-12-31)
 ^^^^^^^^^^^^^^^^^^
 
