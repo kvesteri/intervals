@@ -15,7 +15,7 @@ from intervals import (
 )
 
 
-class TestIntervalProperties(object):
+class TestIntervalProperties:
     @mark.parametrize(
         ('interval', 'length'),
         (

@@ -11,6 +11,7 @@ Unreleased
 - Added Python 3.9 – 3.15 to the supported versions and test matrix
 - Moved CI from Travis to GitHub Actions
 - Made the package and test suite pass ``mypy --strict``
+- Added ruff linting to CI
 
 
 0.9.1 (2020-12-31)

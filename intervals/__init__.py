@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 from .exc import IllegalArgument, IntervalException, RangeBoundsException
 from .interval import (
     AbstractInterval,

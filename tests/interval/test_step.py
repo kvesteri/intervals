@@ -3,7 +3,7 @@ from decimal import Decimal
 from intervals import DecimalInterval, FloatInterval, IntInterval
 
 
-class TestStepWithIntegers(object):
+class TestStepWithIntegers:
     def test_integers_with_step(self) -> None:
         interval = IntInterval([1, 2], step=3)
         assert interval.lower == 0
@@ -15,7 +15,7 @@ class TestStepWithIntegers(object):
         assert interval.upper == 6
 
 
-class TestStepWithFloats(object):
+class TestStepWithFloats:
     def test_floats_with_step(self) -> None:
         interval = FloatInterval((0, 0.5), step=0.5)
         assert interval.lower == 0
@@ -30,7 +30,7 @@ class TestStepWithFloats(object):
         assert interval.upper == 1
 
 
-class TestStepWithDecimals(object):
+class TestStepWithDecimals:
     def test_decimals_with_step(self) -> None:
         interval = DecimalInterval(
             (Decimal('0'), Decimal('0.5')),

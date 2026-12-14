@@ -5,7 +5,7 @@ from pytest import mark
 from intervals import IntInterval
 
 
-class TestArithmeticOperators(object):
+class TestArithmeticOperators:
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [2, 5]),
         (IntInterval([1, 3]), 1, [2, 4]),
@@ -44,7 +44,7 @@ class TestArithmeticOperators(object):
         assert range_ == IntInterval([2, 4])
 
 
-class TestArithmeticFunctions(object):
+class TestArithmeticFunctions:
     @mark.parametrize(('first', 'second', 'result'), (
         (IntInterval([1, 3]), IntInterval([1, 2]), [1, 2]),
         (IntInterval([-2, 2]), 1, [-2, 1])

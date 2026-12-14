@@ -1,0 +1,17 @@
+# Oldest version ruff can target; keeps pyupgrade from suggesting syntax
+# the supported Pythons don't have.
+target-version = "py37"
+line-length = 79
+
+[lint]
+# Import sorting is left to isort (see .isort.cfg), so "I" is not selected.
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+]
+ignore = [
+    "UP031",  # %-formatting is fine
+]
