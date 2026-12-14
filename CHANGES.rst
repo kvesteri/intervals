@@ -24,6 +24,7 @@ Unreleased
 - ``IntervalParser`` now returns a tuple instead of a list
 - **Breaking:** ``lower_inc``, ``upper_inc`` and ``step`` are now keyword-only in interval constructors, ``Interval()`` and ``canonicalize()``
 - Renamed the exceptions to ``IntervalError``, ``RangeBoundsError`` and ``IllegalArgumentError``; the old names remain as aliases
+- Fixed ``==`` raising ``TypeError`` when comparing a discrete interval with a continuous one; it now returns ``False`` both ways (#34)
 
 
 0.9.1 (2020-12-31)

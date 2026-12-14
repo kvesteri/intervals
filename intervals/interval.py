@@ -569,7 +569,9 @@ class AbstractInterval[T: Comparable, D]:
         # coerce_interval has turned other into an interval if it could;
         # anything else fails on the attribute access below.
         try:
-            if self.discrete:
+            # Only discrete intervals can be canonicalized. A discrete and a
+            # continuous interval differ in type, so equals() rejects them.
+            if self.discrete and other.discrete:
                 return canonicalize(self).equals(canonicalize(other))
             return self.equals(other)
         except AttributeError:
