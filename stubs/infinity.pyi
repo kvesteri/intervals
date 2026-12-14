@@ -1,6 +1,6 @@
 # Type stub for the untyped `infinity` package (version 1.5).
 
-from typing_extensions import override
+from typing import override
 
 class Infinity:
     positive: bool

@@ -8,8 +8,8 @@ Unreleased
 ^^^^^^^^^^
 
 - Added type annotations and a PEP 561 ``py.typed`` marker
-- Added Python 3.10 – 3.15 to the supported versions and test matrix
-- Dropped support for Python 3.5 – 3.9; Python 3.10 or newer is now required
+- Added Python 3.12 – 3.15 to the supported versions and test matrix
+- Dropped support for Python 3.5 – 3.11; Python 3.12 or newer is now required
 - Moved CI from Travis to GitHub Actions
 - Made the package and test suite pass ``mypy --strict``
 - Added ruff linting to CI
@@ -22,6 +22,8 @@ Unreleased
 - Made the interval classes generic in their bound type, such as ``IntInterval`` being ``AbstractInterval[int, int]``, so type checkers see the types of bounds and results
 - The ``step`` parameter of the factory class methods, such as ``closed()`` and ``from_string()``, is now an explicit keyword argument instead of ``**kwargs``
 - ``IntervalParser`` now returns a tuple instead of a list
+- **Breaking:** ``lower_inc``, ``upper_inc`` and ``step`` are now keyword-only in interval constructors, ``Interval()`` and ``canonicalize()``
+- Renamed the exceptions to ``IntervalError``, ``RangeBoundsError`` and ``IllegalArgumentError``; the old names remain as aliases
 
 
 0.9.1 (2020-12-31)

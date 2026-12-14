@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from decimal import Decimal
 
 import pytest
@@ -132,7 +132,7 @@ class TestIntervalProperties:
             (FloatInterval(3.5), False),
             (DecimalInterval(Decimal('2.4')), False),
             (
-                DateTimeInterval(datetime(2002, 1, 1, tzinfo=timezone.utc)),
+                DateTimeInterval(datetime(2002, 1, 1, tzinfo=UTC)),
                 False,
             ),
             (DateInterval(date(2002, 1, 1)), True),

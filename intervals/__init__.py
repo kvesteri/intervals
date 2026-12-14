@@ -1,6 +1,13 @@
 """Python tools for handling intervals (ranges of comparable objects)."""
 
-from .exc import IllegalArgument, IntervalException, RangeBoundsException
+from .exc import (
+    IllegalArgument,
+    IllegalArgumentError,
+    IntervalError,
+    IntervalException,
+    RangeBoundsError,
+    RangeBoundsException,
+)
 from .interval import (
     AbstractInterval,
     canonicalize,
@@ -23,11 +30,14 @@ __all__ = (
     'DecimalInterval',
     'FloatInterval',
     'IllegalArgument',
+    'IllegalArgumentError',
     'IntInterval',
     'Interval',
+    'IntervalError',
     'IntervalException',
     'IntervalFactory',
     'NumberInterval',
+    'RangeBoundsError',
     'RangeBoundsException',
     'canonicalize',
 )

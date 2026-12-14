@@ -1,5 +1,5 @@
 # Oldest supported Python (see python_requires in setup.py).
-target-version = "py310"
+target-version = "py312"
 line-length = 79
 
 [lint]
@@ -38,6 +38,11 @@ ignore = [
     "too-many-public-methods",  # PLR0904
     "D1",  # Missing docstrings: test names describe the tests.
 ]
+
+[lint.pylint]
+# An interval has a large public API: its constructors, bounds, operators
+# and properties.
+max-public-methods = 50
 
 [lint.flake8-quotes]
 # The code base uses single quotes; docstrings keep double quotes.

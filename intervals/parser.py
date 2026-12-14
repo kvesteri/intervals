@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import cast, Protocol
 
-from .exc import IntervalException
+from .exc import IntervalError
 
 ParsedBounds = tuple[object, object, bool, bool]
 
@@ -67,7 +67,7 @@ class IntervalStringParser:
             hyphen ranges include both bounds.
 
         Raises:
-            IntervalException: If the string has too many hyphens.
+            IntervalError: If the string has too many hyphens.
 
         """
         parts = [strip(part) for part in value.strip().split('-')]
@@ -81,7 +81,7 @@ class IntervalStringParser:
                 pass
             case _ if len(parts) > _MAX_HYPHEN_PARTS:
                 msg = 'Unknown interval format given.'
-                raise IntervalException(msg)
+                raise IntervalError(msg)
             case _:
                 # Put back the minus signs that split() separated from
                 # negative numbers, as in '-2 - -1'.
