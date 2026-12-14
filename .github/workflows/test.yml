@@ -40,10 +40,6 @@ jobs:
           allow-prereleases: true
       - name: Install
         run: pip install -e ".[test]"
-      - name: Lint
-        run: |
-          isort --check-only --diff intervals tests
-          flake8 intervals tests
       - name: Type check
         if: ${{ !startsWith(matrix.python-version, 'pypy') }}
         run: mypy

@@ -18,18 +18,18 @@ class IntervalStringParser:
             return self.parse_bounded_range(value)
 
     def parse_bounded_range(
-        self, value: str
+        self, value: str,
     ) -> tuple[list[str], bool, bool]:
         values = value.strip()[1:-1].split(',')
         lower, upper = map(strip, values)
         return (
             [lower, upper],
             value[0] == '[',
-            value[-1] == ']'
+            value[-1] == ']',
         )
 
     def parse_hyphen_range(
-        self, value: str
+        self, value: str,
     ) -> tuple[list[str], bool, bool]:
         """
         Parse hyphen ranges such as: 2 - 5, -2 - -1, -3 - 5
@@ -47,7 +47,7 @@ class IntervalStringParser:
         else:
             if len(values) > 4:
                 raise IntervalException(
-                    'Unknown interval format given.'
+                    'Unknown interval format given.',
                 )
             values_copy: list[str] = []
             for key, value in enumerate(values):
@@ -81,7 +81,7 @@ class IntervalParser:
         self,
         bounds: Any,
         lower_inc: bool | None = None,
-        upper_inc: bool | None = None
+        upper_inc: bool | None = None,
     ) -> list[Any]:
         if isinstance(bounds, (list, tuple)):
             values = self.parse_sequence(bounds)

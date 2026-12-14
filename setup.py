@@ -24,8 +24,7 @@ extras_require = {
     'test': [
         'pytest>=2.2.3',
         'Pygments>=1.2',
-        'flake8>=2.4.0',
-        'isort>=4.2.2',
+        'ruff==0.17.7',
         'mypy>=0.790; platform_python_implementation == "CPython"',
     ],
 }
@@ -71,5 +70,5 @@ setup(
         'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
         'Topic :: Software Development :: Libraries :: Python Modules',
         'Typing :: Typed',
-    ]
+    ],
 )

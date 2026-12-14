@@ -10,8 +10,8 @@ class RangeBoundsException(IntervalException):
         super().__init__(
             'Min value %s is bigger than max value %s.' % (
                 min_value,
-                max_value
-            )
+                max_value,
+            ),
         )
 
 

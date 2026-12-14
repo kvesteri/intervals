@@ -10,33 +10,33 @@ from intervals import AbstractInterval, DecimalInterval, IntInterval
         (
             DecimalInterval.from_string('[1, 3)'),
             DecimalInterval.from_string('[3, 4]'),
-            True
+            True,
         ),
         (
             DecimalInterval.from_string('[3, 4]'),
             DecimalInterval.from_string('[1, 3)'),
-            True
+            True,
         ),
         (
             DecimalInterval.from_string('[1, 3]'),
             DecimalInterval.from_string('[4, 5]'),
-            False
+            False,
         ),
         (
             DecimalInterval.from_string('[2, 4)'),
             DecimalInterval.from_string('[0, 1]'),
-            False
+            False,
         ),
         (
             DecimalInterval.from_string('[1, 3)'),
             DecimalInterval.from_string('(3, 4]'),
-            False
-        )
-    )
+            False,
+        ),
+    ),
 )
 def test_is_connected(
     interval1: AbstractInterval,
     interval2: AbstractInterval,
-    result: bool
+    result: bool,
 ) -> None:
     assert interval1.is_connected(interval2) is result

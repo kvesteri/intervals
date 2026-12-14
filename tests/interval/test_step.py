@@ -34,7 +34,7 @@ class TestStepWithDecimals:
     def test_decimals_with_step(self) -> None:
         interval = DecimalInterval(
             (Decimal('0'), Decimal('0.5')),
-            step=Decimal('0.5')
+            step=Decimal('0.5'),
         )
         assert interval.lower == 0
         assert interval.upper == Decimal('0.5')
@@ -45,7 +45,7 @@ class TestStepWithDecimals:
     def test_step_rounding(self) -> None:
         interval = DecimalInterval(
             (Decimal('0.2'), Decimal('0.8')),
-            step=Decimal('0.5')
+            step=Decimal('0.5'),
         )
         assert interval.lower == 0
         assert interval.upper == 1

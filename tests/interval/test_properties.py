@@ -12,7 +12,7 @@ from intervals import (
     DateTimeInterval,
     DecimalInterval,
     FloatInterval,
-    IntInterval
+    IntInterval,
 )
 
 
@@ -27,8 +27,8 @@ class TestIntervalProperties:
             (IntInterval.from_string('(0, 3)'), 1),
             (IntInterval.from_string('[0, 3)'), 2),
             (IntInterval.from_string('(0, 2)'), 0),
-            (IntInterval.from_string('(0, 1)'), 0)
-        )
+            (IntInterval.from_string('(0, 1)'), 0),
+        ),
     )
     def test_length(self, interval: AbstractInterval, length: Any) -> None:
         assert interval.length == length
@@ -41,7 +41,7 @@ class TestIntervalProperties:
             ([-4, -1], 1.5),
             ((-inf, inf), inf),
             ((1, inf), inf),
-        )
+        ),
     )
     def test_radius(self, number_range: Sequence[Any], radius: Any) -> None:
         assert IntInterval(number_range).radius == radius
@@ -53,7 +53,7 @@ class TestIntervalProperties:
             ([-1, 1], 0),
             ([-4, -1], -2.5),
             ((1, inf), inf),
-        )
+        ),
     )
     def test_centre(self, number_range: Sequence[Any], centre: Any) -> None:
         assert IntInterval(number_range).centre == centre
@@ -67,8 +67,8 @@ class TestIntervalProperties:
             (IntInterval.from_string('(4, 5]'), False),
             (IntInterval.from_string('3 - 4'), False),
             (IntInterval([4, 5]), False),
-            (IntInterval.from_string('[4, 5]'), False)
-        )
+            (IntInterval.from_string('[4, 5]'), False),
+        ),
     )
     def test_is_open(self, interval: AbstractInterval, is_open: bool) -> None:
         assert interval.is_open == is_open
@@ -82,8 +82,8 @@ class TestIntervalProperties:
             (IntInterval.from_string('(4, 5]'), False),
             (IntInterval.from_string('3 - 4'), True),
             (IntInterval([4, 5]), True),
-            (IntInterval.from_string('[4, 5]'), True)
-        )
+            (IntInterval.from_string('[4, 5]'), True),
+        ),
     )
     def test_closed(self, interval: AbstractInterval, is_closed: bool) -> None:
         assert interval.is_closed == is_closed
@@ -98,7 +98,7 @@ class TestIntervalProperties:
             (IntInterval.from_string('(2, 2]'), True),
             (IntInterval.from_string('[2, 3)'), False),
             (IntInterval((2, 10)), False),
-        )
+        ),
     )
     def test_empty(self, interval: AbstractInterval, empty: bool) -> None:
         assert interval.empty == empty
@@ -109,12 +109,12 @@ class TestIntervalProperties:
             (IntInterval((2, 4)), False),
             (IntInterval.from_string('[2, 2]'), True),
             (IntInterval.from_string('[0, 0)'), True),
-        )
+        ),
     )
     def test_degenerate(
         self,
         interval: AbstractInterval,
-        degenerate: bool
+        degenerate: bool,
     ) -> None:
         assert interval.degenerate == degenerate
 
@@ -126,12 +126,12 @@ class TestIntervalProperties:
             (FloatInterval(3.5), False),
             (DecimalInterval(Decimal('2.4')), False),
             (DateTimeInterval(datetime(2002, 1, 1)), False),
-            (DateInterval(date(2002, 1, 1)), True)
-        )
+            (DateInterval(date(2002, 1, 1)), True),
+        ),
     )
     def test_discrete(
         self,
         interval: AbstractInterval,
-        discrete: bool
+        discrete: bool,
     ) -> None:
         assert interval.discrete == discrete

@@ -23,10 +23,6 @@ ignore = [
     # summary of a multi-line docstring on its second line.
     "incorrect-blank-line-before-class-docstring",  # D203
     "multiline-docstring-summary-on-separate-line",  # D212
-    # To do: import sorting, quotes and trailing commas.
-    "unsorted-imports",  # I001
-    "bad-quotes-inline-string",  # Q000
-    "missing-trailing-comma",  # COM812
     # To do: test-suite rules.
     "pytest-parametrize-values-wrong-type",  # PT007
     "pytest-incorrect-pytest-import",  # PT013
@@ -110,3 +106,11 @@ ignore = [
     "too-many-public-methods",  # PLR0904
     "D1",  # Missing docstrings: test names describe the tests.
 ]
+
+[lint.flake8-quotes]
+# The code base uses single quotes; docstrings keep double quotes.
+inline-quotes = "single"
+
+[lint.isort]
+known-first-party = ["intervals"]
+order-by-type = false
