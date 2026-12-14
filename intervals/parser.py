@@ -1,3 +1,5 @@
+"""Parse interval bounds from strings, sequences and objects."""
+
 from collections.abc import Sequence
 from typing import Any
 
@@ -10,17 +12,22 @@ _MAX_HYPHEN_PARTS = 4
 
 
 def strip(a: str) -> str:
+    """Return ``a`` without surrounding whitespace."""
     return a.strip()
 
 
 class IntervalStringParser:
+    """Parse intervals written as strings."""
+
     def parse_string(self, value: str) -> tuple[list[str], bool, bool]:
+        """Parse ``'[1, 5)'`` or ``'1 - 5'`` into bounds and flags."""
         if ',' not in value:
             return self.parse_hyphen_range(value)
         return self.parse_bounded_range(value)
 
     @staticmethod
     def parse_bounded_range(value: str) -> tuple[list[str], bool, bool]:
+        """Parse bracket notation such as ``'[1, 5)'``."""
         values = value.strip()[1:-1].split(',')
         lower, upper = map(strip, values)
         return (
@@ -32,7 +39,15 @@ class IntervalStringParser:
     @staticmethod
     def parse_hyphen_range(value: str) -> tuple[list[str], bool, bool]:
         """
-        Parse hyphen ranges such as: 2 - 5, -2 - -1, -3 - 5
+        Parse hyphen ranges such as ``2 - 5``, ``-2 - -1`` and ``-3 - 5``.
+
+        Returns:
+            The lower and upper bound as strings, and two ``True`` flags:
+            hyphen ranges include both bounds.
+
+        Raises:
+            IntervalException: If the string has too many hyphens.
+
         """
         parts = [strip(part) for part in value.strip().split('-')]
         match parts:
@@ -60,12 +75,16 @@ class IntervalStringParser:
 
 
 class IntervalParser:
+    """Turn the bounds given to an interval into bounds and flags."""
+
     @staticmethod
     def parse_object(obj: Any) -> ParsedBounds:
+        """Read the bounds and flags of an interval-like object."""
         return obj.lower, obj.upper, obj.lower_inc, obj.upper_inc
 
     @staticmethod
     def parse_sequence(seq: Sequence[Any]) -> ParsedBounds:
+        """Read bounds from a list (closed) or a tuple (open)."""
         lower, upper = seq
         if isinstance(seq, tuple):
             return lower, upper, False, False
@@ -73,6 +92,7 @@ class IntervalParser:
 
     @staticmethod
     def parse_single_value(value: Any) -> ParsedBounds:
+        """Make a closed interval of the single value ``value``."""
         return value, value, True, True
 
     def __call__(
@@ -82,6 +102,7 @@ class IntervalParser:
         lower_inc: bool | None = None,
         upper_inc: bool | None = None,
     ) -> list[Any]:
+        """Return ``[lower, upper, lower_inc, upper_inc]`` for ``bounds``."""
         if isinstance(bounds, (list, tuple)):
             values = self.parse_sequence(bounds)
         elif hasattr(bounds, 'lower') and hasattr(bounds, 'upper'):

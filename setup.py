@@ -1,9 +1,4 @@
-"""
-intervals
----------
-
-Python tools for handling intervals (ranges of comparable objects).
-"""
+"""Packaging for intervals."""
 import re
 from pathlib import Path
 
@@ -11,8 +6,16 @@ from setuptools import setup
 
 HERE = Path(__file__).resolve().parent
 
+LONG_DESCRIPTION = """
+intervals
+---------
+
+Python tools for handling intervals (ranges of comparable objects).
+"""
+
 
 def get_version() -> str:
+    """Read ``__version__`` from the package without importing it."""
     init = HERE / 'intervals' / '__init__.py'
     contents = init.read_text(encoding='utf-8')
     pattern = r"^__version__ = '(.*?)'$"
@@ -39,7 +42,7 @@ setup(
     description=(
         'Python tools for handling intervals (ranges of comparable objects).'
     ),
-    long_description=__doc__,
+    long_description=LONG_DESCRIPTION,
     packages=['intervals'],
     package_data={'intervals': ['py.typed']},
     zip_safe=False,

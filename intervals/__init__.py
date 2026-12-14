@@ -1,3 +1,5 @@
+"""Python tools for handling intervals (ranges of comparable objects)."""
+
 from .exc import IllegalArgument, IntervalException, RangeBoundsException
 from .interval import (
     AbstractInterval,

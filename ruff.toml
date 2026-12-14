@@ -27,25 +27,6 @@ ignore = [
     # mixes its bound type with infinity, and the factory accepts anything.
     # Replacing Any would mean making the interval classes generic.
     "any-type",  # ANN401
-    # To do: docstring rules.
-    "undocumented-public-module",  # D100
-    "undocumented-public-class",  # D101
-    "undocumented-public-method",  # D102
-    "undocumented-public-function",  # D103
-    "undocumented-public-package",  # D104
-    "undocumented-magic-method",  # D105
-    "undocumented-public-init",  # D107
-    "multiline-docstring-summary-on-first-line",  # D213
-    "unnecessary-multiline-docstring",  # D200
-    "incorrect-blank-line-after-docstring-summary",  # D205
-    "docstring-summary-without-period",  # D400
-    "non-imperative-docstring-summary",  # D401
-    "extra-blank-line-before-docstring-section-content",  # D412
-    "missing-blank-line-after-last-docstring-section",  # D413
-    "docstring-summary-without-terminal-punctuation",  # D415
-    "property-docstring-starts-with-verb",  # D421
-    "missing-docstring-returns-section",  # DOC201
-    "undocumented-raised-exception",  # DOC501
 ]
 
 [lint.per-file-ignores]
@@ -63,6 +44,11 @@ ignore = [
 [lint.flake8-quotes]
 # The code base uses single quotes; docstrings keep double quotes.
 inline-quotes = "single"
+
+[lint.pydoclint]
+# One-line docstrings describe simple methods; longer ones document what
+# they return and raise.
+ignore-one-line-docstrings = true
 
 [lint.flake8-pytest-style]
 # The tests list parametrize values as tuples.
