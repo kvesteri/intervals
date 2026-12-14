@@ -8,8 +8,8 @@ Unreleased
 ^^^^^^^^^^
 
 - Added type annotations and a PEP 561 ``py.typed`` marker
-- Added Python 3.10 – 3.15 to the supported versions and test matrix
-- Dropped support for Python 3.5 – 3.9; Python 3.10 or newer is now required
+- Added Python 3.12 – 3.15 to the supported versions and test matrix
+- Dropped support for Python 3.5 – 3.11; Python 3.12 or newer is now required
 - Moved CI from Travis to GitHub Actions
 - Made the package and test suite pass ``mypy --strict``
 - Added ruff linting to CI

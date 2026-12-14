@@ -12,18 +12,18 @@ from __future__ import annotations
 
 import contextlib
 import operator
-from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
 from typing import (
+    Any,
     cast,
     ClassVar,
-    Generic,
+    override,
     Protocol,
+    Self,
     SupportsFloat,
     TYPE_CHECKING,
-    TypeVar,
 )
 
 from infinity import inf, Infinity, is_infinite
@@ -33,10 +33,7 @@ from .parser import IntervalParser, IntervalStringParser
 
 if TYPE_CHECKING:
     import builtins
-    from typing import Any
-
-    # typing.Self needs Python 3.11 and typing.override 3.12.
-    from typing_extensions import override, Self
+    from collections.abc import Callable
 
 
 class Comparable(Protocol):
@@ -59,21 +56,7 @@ class Comparable(Protocol):
         ...
 
 
-#: The type of an interval's bounds.
-T = TypeVar('T', bound=Comparable)
-#: The type of the difference between two bounds, and of ``step``.
-D = TypeVar('D')
-IntervalT = TypeVar('IntervalT', bound='AbstractInterval[Any, Any]')
-S = TypeVar('S', bound='AbstractInterval[Any, Any]')
-R = TypeVar('R')
-F = TypeVar('F', bound=Callable[..., object])
 RoundingType = type[Decimal] | type[float]
-
-if not TYPE_CHECKING:
-    # typing.override needs Python 3.12; this only marks methods for mypy.
-    def override(func: F) -> F:
-        """Return ``func`` unchanged; mypy reads the real decorator."""
-        return func
 
 
 def is_number(number: object) -> bool:
@@ -103,7 +86,7 @@ def py2round(value: float | Decimal) -> float:
     return float(ceil(float(value) - 0.5))
 
 
-def canonicalize_lower(
+def canonicalize_lower[T: Comparable, D](
     interval: AbstractInterval[T, D],
     *,
     inc: bool = True,
@@ -116,7 +99,7 @@ def canonicalize_lower(
     return interval.lower, interval.lower_inc
 
 
-def canonicalize_upper(
+def canonicalize_upper[T: Comparable, D](
     interval: AbstractInterval[T, D],
     *,
     inc: bool = False,
@@ -129,7 +112,7 @@ def canonicalize_upper(
     return interval.upper, interval.upper_inc
 
 
-def canonicalize(
+def canonicalize[IntervalT: AbstractInterval[Any, Any]](
     interval: IntervalT,
     # Public API: callers may pass lower_inc/upper_inc positionally.
     # ruff: ignore[boolean-annotated-positional-parameter]
@@ -169,7 +152,9 @@ def canonicalize(
     )
 
 
-def coerce_interval(func: Callable[[S, S], R]) -> Callable[[S, object], R]:
+def coerce_interval[S: AbstractInterval[Any, Any], R](
+    func: Callable[[S, S], R],
+) -> Callable[[S, object], R]:
     """Make an operator method accept anything an interval can hold."""
     def wrapper(self: S, arg: object) -> R:
         # `arg in (inf, -inf)` would call inf.__eq__ first, which behaves
@@ -194,7 +179,7 @@ def coerce_interval(func: Callable[[S, S], R]) -> Callable[[S, object], R]:
 
 
 # ruff: ignore[too-many-public-methods]: the interval API is public.
-class AbstractInterval(Generic[T, D]):
+class AbstractInterval[T: Comparable, D]:
     """
     An interval between two comparable bounds.
 
@@ -952,7 +937,7 @@ class AbstractInterval(Generic[T, D]):
         )
 
 
-class NumberInterval(AbstractInterval[T, D]):
+class NumberInterval[T: Comparable, D](AbstractInterval[T, D]):
     """An interval of numbers, rounded to ``step`` when one is set."""
 
     rounding_type: ClassVar[RoundingType] = Decimal
@@ -983,7 +968,7 @@ class IntInterval(NumberInterval[int, int]):
     type = int
 
     @override
-    def coerce_obj(  # ruff: ignore[unused-self]: overrides the base hook.
+    def coerce_obj(
         self, obj: object,
     ) -> object:
         """
@@ -1077,7 +1062,7 @@ class CharacterInterval(AbstractInterval[str, None]):
     type = str
 
     @override
-    def coerce_obj(  # ruff: ignore[unused-self]: overrides the base hook.
+    def coerce_obj(
         self, obj: object,
     ) -> object:
         """
@@ -1137,7 +1122,6 @@ class IntervalFactory:
                     upper_inc=upper_inc,
                     step=step,
                 )
-            # ruff: ignore[try-except-in-loop]: try each class in turn.
             except (IntervalException, TypeError):
                 pass
         msg = 'Could not initialize interval.'
@@ -1159,7 +1143,6 @@ class IntervalFactory:
         for interval_class in cls.interval_classes:
             try:
                 return interval_class.from_string(value)
-            # ruff: ignore[try-except-in-loop]: try each class in turn.
             except (IntervalException, TypeError):
                 pass
         msg = 'Could not initialize interval.'

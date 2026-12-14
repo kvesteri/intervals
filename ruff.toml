@@ -1,5 +1,5 @@
 # Oldest supported Python (see python_requires in setup.py).
-target-version = "py310"
+target-version = "py312"
 line-length = 79
 
 [lint]

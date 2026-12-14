@@ -48,7 +48,7 @@ setup(
     zip_safe=False,
     include_package_data=True,
     platforms='any',
-    python_requires='>=3.10',
+    python_requires='>=3.12',
     dependency_links=[],
     install_requires=[
         'infinity>=0.1.3',
@@ -61,8 +61,6 @@ setup(
         'Operating System :: OS Independent',
         'Programming Language :: Python',
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.10',
-        'Programming Language :: Python :: 3.11',
         'Programming Language :: Python :: 3.12',
         'Programming Language :: Python :: 3.13',
         'Programming Language :: Python :: 3.14',
