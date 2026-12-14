@@ -1,6 +1,5 @@
-# Oldest version ruff can target; keeps pyupgrade from suggesting syntax
-# the supported Pythons don't have.
-target-version = "py37"
+# Oldest supported Python (see python_requires in setup.py).
+target-version = "py310"
 line-length = 79
 
 [lint]

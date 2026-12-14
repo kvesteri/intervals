@@ -1,6 +1,7 @@
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Any, Sequence, Type
+from typing import Any
 
 from infinity import inf
 from pytest import mark, raises
@@ -187,7 +188,7 @@ class TestIntervalInit:
     )
     def test_raises_exception_for_badly_constructed_range(
         self,
-        constructor: Type[AbstractInterval],
+        constructor: type[AbstractInterval],
         number_range: Sequence[Any]
     ) -> None:
         with raises(RangeBoundsException):
@@ -210,6 +211,6 @@ class TestTypeGuessing:
     def test_guesses_types(
         self,
         number_range: Any,
-        type: Type[object]
+        type: type[object]
     ) -> None:
         assert Interval(number_range).type == type
