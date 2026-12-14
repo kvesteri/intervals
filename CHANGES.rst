@@ -15,6 +15,7 @@ Unreleased
 - Added ruff linting to CI
 - Enabled all of mypy's optional checks
 - Enabled ruff's preview rules
+- Enabled every relevant ruff rule
 
 
 0.9.1 (2020-12-31)
