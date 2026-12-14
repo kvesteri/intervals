@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextlib
 import operator
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from math import ceil, floor
 from typing import (
     Any,
@@ -1101,12 +1101,31 @@ class DecimalInterval(NumberInterval[Decimal, Decimal]):
     def round_value_by_step(
         self, value: Decimal | Infinity,
     ) -> Decimal | Infinity:
-        """Return ``value`` rounded to a multiple of ``step``."""
-        if self.step and not is_infinite(value):
-            return self.type(str(
-                float(self.step) *
-                py2round(1.0 / float(self.step) * float(value)),
-            ))
+        """
+        Return ``value`` rounded to the nearest multiple of ``step``.
+
+        The arithmetic is in Decimal, so values already on the step grid
+        stay exactly as they are. Halves round away from zero.
+
+            >>> DecimalInterval(
+            ...     [Decimal('0.3'), Decimal('0.9')], step=Decimal('0.3'),
+            ... ).upper
+            Decimal('0.9')
+
+        Returns:
+            The rounded value, or ``value`` itself if it is infinite or
+            there is no step.
+
+        """
+        if (
+            self.step and isinstance(value, Decimal)
+            and not is_infinite(value)
+        ):
+            # str() keeps a float step such as 0.3 from becoming
+            # 0.299999999999999988897769753748...
+            step = Decimal(str(self.step))
+            steps = (value / step).to_integral_value(rounding=ROUND_HALF_UP)
+            return steps * step
         return value
 
 
