@@ -1,10 +1,10 @@
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
 
+import pytest
 from infinity import inf
-from pytest import mark
 
 from intervals import (
     AbstractInterval,
@@ -17,7 +17,7 @@ from intervals import (
 
 
 class TestIntervalProperties:
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('interval', 'length'),
         (
             (IntInterval([1, 4]), 3),
@@ -33,7 +33,7 @@ class TestIntervalProperties:
     def test_length(self, interval: AbstractInterval, length: Any) -> None:
         assert interval.length == length
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('number_range', 'radius'),
         (
             ([1, 4], 1.5),
@@ -46,7 +46,7 @@ class TestIntervalProperties:
     def test_radius(self, number_range: Sequence[Any], radius: Any) -> None:
         assert IntInterval(number_range).radius == radius
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('number_range', 'centre'),
         (
             ([1, 4], 2.5),
@@ -58,7 +58,7 @@ class TestIntervalProperties:
     def test_centre(self, number_range: Sequence[Any], centre: Any) -> None:
         assert IntInterval(number_range).centre == centre
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('interval', 'is_open'),
         (
             (IntInterval((2, 3)), True),
@@ -73,7 +73,7 @@ class TestIntervalProperties:
     def test_is_open(self, interval: AbstractInterval, is_open: bool) -> None:
         assert interval.is_open == is_open
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('interval', 'is_closed'),
         (
             (IntInterval((2, 3)), False),
@@ -88,7 +88,7 @@ class TestIntervalProperties:
     def test_closed(self, interval: AbstractInterval, is_closed: bool) -> None:
         assert interval.is_closed == is_closed
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('interval', 'empty'),
         (
             (IntInterval((2, 3)), True),
@@ -103,7 +103,7 @@ class TestIntervalProperties:
     def test_empty(self, interval: AbstractInterval, empty: bool) -> None:
         assert interval.empty == empty
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('interval', 'degenerate'),
         (
             (IntInterval((2, 4)), False),
@@ -118,14 +118,17 @@ class TestIntervalProperties:
     ) -> None:
         assert interval.degenerate == degenerate
 
-    @mark.parametrize(
+    @pytest.mark.parametrize(
         ('interval', 'discrete'),
         (
             (IntInterval((2, 3)), True),
             (IntInterval(5), True),
             (FloatInterval(3.5), False),
             (DecimalInterval(Decimal('2.4')), False),
-            (DateTimeInterval(datetime(2002, 1, 1)), False),
+            (
+                DateTimeInterval(datetime(2002, 1, 1, tzinfo=timezone.utc)),
+                False,
+            ),
             (DateInterval(date(2002, 1, 1)), True),
         ),
     )

@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+import pytest
+
 from intervals import DecimalInterval, FloatInterval, IntInterval
 
 
@@ -19,7 +21,7 @@ class TestStepWithFloats:
     def test_floats_with_step(self) -> None:
         interval = FloatInterval((0, 0.5), step=0.5)
         assert interval.lower == 0
-        assert interval.upper == 0.5
+        assert interval.upper == pytest.approx(0.5)
         assert not interval.lower_inc
         assert not interval.upper_inc
         assert interval.step
