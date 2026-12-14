@@ -1,11 +1,32 @@
 """Parse interval bounds from strings, sequences and objects."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import cast, Protocol
 
 from .exc import IntervalException
 
-ParsedBounds = tuple[Any, Any, bool, bool]
+ParsedBounds = tuple[object, object, bool, bool]
+
+
+class IntervalLike(Protocol):
+    """An object with interval bounds, such as another interval."""
+
+    @property
+    def lower(self) -> object:
+        """The lower bound."""
+
+    @property
+    def upper(self) -> object:
+        """The upper bound."""
+
+    @property
+    def lower_inc(self) -> bool:
+        """Whether the lower bound is included."""
+
+    @property
+    def upper_inc(self) -> bool:
+        """Whether the upper bound is included."""
+
 
 # '-3 - -1' splits on '-' into four parts: ['', '3', '', '1'].
 _MAX_HYPHEN_PARTS = 4
@@ -78,12 +99,12 @@ class IntervalParser:
     """Turn the bounds given to an interval into bounds and flags."""
 
     @staticmethod
-    def parse_object(obj: Any) -> ParsedBounds:
+    def parse_object(obj: IntervalLike) -> ParsedBounds:
         """Read the bounds and flags of an interval-like object."""
         return obj.lower, obj.upper, obj.lower_inc, obj.upper_inc
 
     @staticmethod
-    def parse_sequence(seq: Sequence[Any]) -> ParsedBounds:
+    def parse_sequence(seq: Sequence[object]) -> ParsedBounds:
         """Read bounds from a list (closed) or a tuple (open)."""
         lower, upper = seq
         if isinstance(seq, tuple):
@@ -91,27 +112,30 @@ class IntervalParser:
         return lower, upper, True, True
 
     @staticmethod
-    def parse_single_value(value: Any) -> ParsedBounds:
+    def parse_single_value(value: object) -> ParsedBounds:
         """Make a closed interval of the single value ``value``."""
         return value, value, True, True
 
     def __call__(
         self,
-        bounds: Any,
+        bounds: object,
         *,
         lower_inc: bool | None = None,
         upper_inc: bool | None = None,
-    ) -> list[Any]:
-        """Return ``[lower, upper, lower_inc, upper_inc]`` for ``bounds``."""
+    ) -> ParsedBounds:
+        """Return ``(lower, upper, lower_inc, upper_inc)`` for ``bounds``."""
         if isinstance(bounds, (list, tuple)):
             values = self.parse_sequence(bounds)
         elif hasattr(bounds, 'lower') and hasattr(bounds, 'upper'):
-            values = self.parse_object(bounds)
+            # The other attributes are read too; objects without them fail
+            # with AttributeError, as before.
+            values = self.parse_object(cast('IntervalLike', bounds))
         else:
             values = self.parse_single_value(bounds)
-        result: list[Any] = list(values)
-        if lower_inc is not None:
-            result[2] = lower_inc
-        if upper_inc is not None:
-            result[3] = upper_inc
-        return result
+        lower, upper, parsed_lower_inc, parsed_upper_inc = values
+        return (
+            lower,
+            upper,
+            parsed_lower_inc if lower_inc is None else lower_inc,
+            parsed_upper_inc if upper_inc is None else upper_inc,
+        )

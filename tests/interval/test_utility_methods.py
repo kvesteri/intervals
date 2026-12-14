@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from intervals import AbstractInterval, DecimalInterval, IntInterval
@@ -35,8 +37,9 @@ from intervals import AbstractInterval, DecimalInterval, IntInterval
     ),
 )
 def test_is_connected(
-    interval1: AbstractInterval,
-    interval2: AbstractInterval,
+    # Mixes int and decimal intervals.
+    interval1: AbstractInterval[Any, Any],
+    interval2: AbstractInterval[Any, Any],
     result: bool,
 ) -> None:
     assert interval1.is_connected(interval2) is result

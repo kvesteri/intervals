@@ -15,4 +15,4 @@ def test_canonicalize_integer_intervals() -> None:
 
 def test_canonicalize_date_intervals() -> None:
     interval = canonicalize(DateInterval([date(2000, 2, 2), date(2000, 2, 6)]))
-    assert interval.upper.day == 7
+    assert interval.upper == date(2000, 2, 7)

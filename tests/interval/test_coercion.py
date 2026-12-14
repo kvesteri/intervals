@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import Any
 
 import pytest
 from infinity import inf
@@ -12,7 +11,7 @@ from intervals import IntInterval
     ([1, 1], '[1, 1]'),
     ([1, inf], '[1,]'),
 ))
-def test_str_representation(interval: Sequence[Any], string: str) -> None:
+def test_str_representation(interval: Sequence[object], string: str) -> None:
     assert str(IntInterval(interval)) == string
 
 
