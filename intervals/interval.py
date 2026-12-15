@@ -40,7 +40,7 @@ from .parser import IntervalParser, IntervalStringParser
 
 if TYPE_CHECKING:
     import builtins
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 
 #: Marks an argument of ``replace()`` that wasn't given.
@@ -1160,6 +1160,84 @@ class AbstractInterval[T: Comparable, D]:
     def __bool__(self) -> bool:
         """Return whether the interval contains any values."""
         return not self.empty
+
+    def __len__(self) -> int:
+        """
+        Return how many values a discrete, bounded interval holds.
+
+            >>> len(IntInterval.from_string('(1, 5]'))
+            4
+            >>> len(IntInterval([0, 10], step=5))
+            3
+
+        ``length`` is the distance between the bounds instead. An interval
+        without a step, or without a bound, raises ``TypeError``.
+
+        Returns:
+            The number of steps from the lowest value to the highest, plus
+            one, or 0 if the interval is empty.
+
+        """
+        self._check_countable()
+        if self.empty:
+            return 0
+        closed = canonicalize(self, lower_inc=True, upper_inc=True)
+        steps = operator.truediv(
+            operator.sub(closed.upper, closed.lower), self.step,
+        )
+        # Float steps leave a remainder, such as 10.000000000000002 steps
+        # of 0.1 from 0 to 1; values are on the step, so round it.
+        return round(cast('float', steps)) + 1
+
+    def __iter__(self) -> Iterator[T]:
+        """
+        Iterate over the values of a discrete, bounded interval, in order.
+
+            >>> list(IntInterval.from_string('(1, 5]'))
+            [2, 3, 4, 5]
+            >>> list(FloatInterval([0, 0.3], step=0.1))
+            [0.0, 0.1, 0.2, 0.3]
+
+        An interval without a step, or without a bound, raises ``TypeError``.
+
+        Returns:
+            An iterator over the values.
+
+        """
+        # Checked here rather than in a generator, so that iter() raises
+        # rather than the first next().
+        count = len(self)
+        if not count:
+            return iter(())
+        lower = canonicalize(self, lower_inc=True, upper_inc=True).lower
+        # Each value is computed from the lower bound, and rounded to the
+        # step, so float steps don't add up errors.
+        return (
+            cast('T', self.round_value_by_step(
+                operator.add(lower, operator.mul(self.step, index)),
+            ))
+            for index in range(count)
+        )
+
+    def _check_countable(self) -> None:
+        """
+        Check that the interval holds a finite number of values.
+
+        Raises:
+            TypeError: If it isn't discrete or is unbounded.
+
+        """
+        if not self.discrete:
+            msg = (
+                f"{type(self).__name__} has no step, so its values can't "
+                'be counted or iterated.'
+            )
+            raise TypeError(msg)
+        if not self.empty and (
+            is_infinite(self.lower) or is_infinite(self.upper)
+        ):
+            msg = 'An unbounded interval holds infinitely many values.'
+            raise TypeError(msg)
 
     @property
     def centre(self) -> float:
