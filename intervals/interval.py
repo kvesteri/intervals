@@ -19,6 +19,7 @@ from typing import (
     Any,
     cast,
     ClassVar,
+    Final,
     override,
     Protocol,
     Self,
@@ -34,6 +35,10 @@ from .parser import IntervalParser, IntervalStringParser
 if TYPE_CHECKING:
     import builtins
     from collections.abc import Callable
+
+
+#: Marks an argument of ``replace()`` that wasn't given.
+_KEEP: Final = object()
 
 
 class Comparable(Protocol):
@@ -284,6 +289,10 @@ class AbstractInterval[T: Comparable, D]:
     parser: ClassVar[IntervalParser] = IntervalParser()
     _lower: T | Infinity
     _upper: T | Infinity
+    #: Whether the lower bound is included.
+    lower_inc: bool
+    #: Whether the upper bound is included.
+    upper_inc: bool
 
     def __init__(
         self,
@@ -358,15 +367,17 @@ class AbstractInterval[T: Comparable, D]:
             )
             raise TypeError(msg)
 
+        # Intervals are immutable, so __setattr__ refuses assignments; the
+        # attributes are set here, once, with object.__setattr__.
         if step is not None:
-            self.step = step
+            object.__setattr__(self, 'step', step)
         lower, upper, parsed_lower_inc, parsed_upper_inc = self.parser(
             bounds, lower_inc=lower_inc, upper_inc=upper_inc,
         )
-        self.lower = lower
-        self.upper = upper
-        self.lower_inc: bool = parsed_lower_inc
-        self.upper_inc: bool = parsed_upper_inc
+        object.__setattr__(self, '_lower', self._coerce_bound(lower, -inf))
+        object.__setattr__(self, '_upper', self._coerce_bound(upper, inf))
+        object.__setattr__(self, 'lower_inc', parsed_lower_inc)
+        object.__setattr__(self, 'upper_inc', parsed_upper_inc)
 
         if self.lower > self.upper:
             raise RangeBoundsError(
@@ -533,14 +544,6 @@ class AbstractInterval[T: Comparable, D]:
             bounds, lower_inc=lower_inc, upper_inc=upper_inc, step=step,
         )
 
-    def copy_args(self, interval: AbstractInterval[T, D]) -> None:
-        """Copy the bounds, inclusiveness and type of ``interval``."""
-        self.lower_inc = interval.lower_inc
-        self.upper_inc = interval.upper_inc
-        self.lower = interval.lower
-        self.upper = interval.upper
-        self.type = interval.type
-
     def coerce_value(self, value: object) -> object:
         """Convert a bound to ``type``; ``None`` and ``''`` mean unbounded."""
         # A plain `not value` would also catch 0.
@@ -571,34 +574,83 @@ class AbstractInterval[T: Comparable, D]:
         """The lower bound, or ``-inf`` if there is none."""
         return self._lower
 
-    @lower.setter
-    def lower(self, value: object) -> None:
-        coerced = self.coerce_value(value)
-        if coerced is None:
-            self._lower = -inf
-        else:
-            # The coerce_* hooks return the bound type, or leave values they
-            # can't convert as they are for the bound checks to reject.
-            self._lower = self.round_value_by_step(
-                cast('T | Infinity', coerced),
-            )
-
     @property
     def upper(self) -> T | Infinity:
         """The upper bound, or ``inf`` if there is none."""
         return self._upper
 
-    @upper.setter
-    def upper(self, value: object) -> None:
+    def _coerce_bound(
+        self, value: object, unbounded: Infinity,
+    ) -> T | Infinity:
+        """Return ``value`` as a bound, or ``unbounded`` for no bound."""
         coerced = self.coerce_value(value)
         if coerced is None:
-            self._upper = inf
-        else:
-            # The coerce_* hooks return the bound type, or leave values they
-            # can't convert as they are for the bound checks to reject.
-            self._upper = self.round_value_by_step(
-                cast('T | Infinity', coerced),
-            )
+            return unbounded
+        # The coerce_* hooks return the bound type, or leave values they
+        # can't convert as they are for the bound checks to reject.
+        return self.round_value_by_step(cast('T | Infinity', coerced))
+
+    @override
+    def __setattr__(self, name: str, value: object) -> None:
+        """
+        Refuse to change the interval; use ``replace()`` instead.
+
+        Raises:
+            AttributeError: Always. Changing an interval in a set or used as
+                a dict key would change its hash.
+
+        """
+        msg = (
+            f'{type(self).__name__} is immutable; use replace() to make a '
+            'changed copy.'
+        )
+        raise AttributeError(msg)
+
+    @override
+    def __delattr__(self, name: str) -> None:
+        """
+        Refuse to delete attributes of the interval.
+
+        Raises:
+            AttributeError: Always.
+
+        """
+        msg = f'{type(self).__name__} is immutable.'
+        raise AttributeError(msg)
+
+    def replace(
+        self,
+        *,
+        lower: object = _KEEP,
+        upper: object = _KEEP,
+        lower_inc: bool | None = None,
+        upper_inc: bool | None = None,
+        step: D | None = None,
+    ) -> Self:
+        """
+        Return a copy of the interval with the given parts changed.
+
+        Pass ``None`` as ``lower`` or ``upper`` for an unbounded end.
+
+            >>> interval = IntInterval.from_string('[1, 5)')
+            >>> interval.replace(upper=10)
+            IntInterval('[1, 10)')
+            >>> interval.replace(lower=None, upper_inc=True)
+            IntInterval('[, 5]')
+
+        Returns:
+            A new interval of the same class.
+
+        """
+        return type(self)(
+            [
+                self.lower if lower is _KEEP else lower,
+                self.upper if upper is _KEEP else upper,
+            ],
+            lower_inc=self.lower_inc if lower_inc is None else lower_inc,
+            upper_inc=self.upper_inc if upper_inc is None else upper_inc,
+            step=self.step if step is None else step,
+        )
 
     def round_value_by_step(  # ruff: ignore[unused-self]: subclass hook.
         self, value: T | Infinity,

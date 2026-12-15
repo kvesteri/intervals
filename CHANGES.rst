@@ -38,6 +38,7 @@ Unreleased
 - Fixed ``'c' in CharacterInterval(['b', 'm'])`` raising ``TypeError``
 - ``canonicalize()`` accepts ``lower_inc`` and ``upper_inc`` positionally again, as released SQLAlchemy-Utils passes them, but this is deprecated and warns; pass them as keyword arguments
 - Moved packaging metadata from ``setup.py`` to ``pyproject.toml``; the package metadata now gives the license as the SPDX expression ``BSD-3-Clause``
+- **Breaking:** intervals are now immutable. Assigning to ``lower``, ``upper``, ``lower_inc``, ``upper_inc``, ``step`` or any other attribute raises ``AttributeError``, and ``copy_args()`` is removed; use the new ``replace()`` method to get a changed copy. Changing an interval that was in a set or a dict key used to silently change its hash
 
 
 0.9.1 (2020-12-31)
