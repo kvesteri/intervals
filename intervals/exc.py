@@ -15,6 +15,10 @@ class RangeBoundsError(IntervalError):
         )
 
 
+class InvalidBoundError(IntervalError):
+    """A bound can't be converted to the interval's type, or is NaN."""
+
+
 class IllegalArgumentError(IntervalError):
     """An argument isn't valid for the operation."""
 

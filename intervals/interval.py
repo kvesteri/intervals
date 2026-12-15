@@ -10,6 +10,8 @@ Background reading:
 
 from __future__ import annotations
 
+import math
+import numbers
 import operator
 import warnings
 from datetime import date, datetime, timedelta
@@ -28,7 +30,12 @@ from typing import (
 
 from infinity import inf, Infinity, is_infinite
 
-from .exc import IllegalArgumentError, IntervalError, RangeBoundsError
+from .exc import (
+    IllegalArgumentError,
+    IntervalError,
+    InvalidBoundError,
+    RangeBoundsError,
+)
 from .parser import IntervalParser, IntervalStringParser
 
 if TYPE_CHECKING:
@@ -63,6 +70,13 @@ class Comparable(Protocol):
 def is_number(number: object) -> bool:
     """Return whether ``number`` is a float, int or Decimal."""
     return isinstance(number, (float, int, Decimal))
+
+
+def _is_nan(value: object) -> bool:
+    """Return whether ``value`` is a float or Decimal NaN."""
+    if isinstance(value, float):
+        return math.isnan(value)
+    return isinstance(value, Decimal) and value.is_nan()
 
 
 def _to_decimal(number: object) -> Decimal:
@@ -309,39 +323,67 @@ def _subtract[IntervalT: AbstractInterval[Any, Any]](
     )
 
 
+def _as_operand[S: AbstractInterval[Any, Any]](
+    interval: S,
+    arg: object,
+    method: str,
+) -> S:
+    """
+    Return ``arg`` as an operand of ``interval``'s ``method``.
+
+    A list, tuple or value with bounds the class can't hold, such as
+    ``[5, 1]``, raises the class's ``IntervalError``.
+
+    Returns:
+        ``arg`` as an interval of the same class, or as it is if it is an
+        interval of another class.
+
+    Raises:
+        _OperandError: If ``arg`` can't be made an interval at all.
+
+    """
+    cls = type(interval)
+    # Intervals are immutable, so one of this class is used as it is rather
+    # than copied.
+    if isinstance(arg, cls):
+        return arg
+    if isinstance(arg, (list, tuple, interval.type)) or is_infinite(arg):
+        return cls(arg)
+    try:
+        return cls(interval.construct(arg))
+    except (IntervalError, ValueError, TypeError, OverflowError):
+        if isinstance(arg, AbstractInterval):
+            return cast('S', arg)
+    msg = (
+        f'{method}() takes an interval or a value an interval can be built '
+        f'from, not {type(arg).__name__!r}.'
+    )
+    raise _OperandError(msg)
+
+
 def coerce_interval[S: AbstractInterval[Any, Any], R](
     func: Callable[[S, S], R],
 ) -> Callable[[S, object], R]:
-    """Make an operator method accept anything an interval can hold."""
+    """Make an operator accept anything an interval can be built from."""
+    # For anything else the operator returns NotImplemented, so Python
+    # raises TypeError, or == gives False.
     def wrapper(self: S, arg: object) -> R:
-        if (
-            isinstance(arg, (list, tuple, self.type, type(self))) or
-            is_infinite(arg)
-        ):
-            # Intervals are immutable, so one of this class is used as it is
-            # rather than copied.
-            if arg is not None and not isinstance(arg, type(self)):
-                try:
-                    arg = type(self)(arg)
-                except IntervalError:
-                    return cast('R', NotImplemented)
-            return func(self, cast('S', arg))
         try:
-            arg = type(self)(self.construct(arg))
-        except (ValueError, TypeError, OverflowError):
-            # An interval of another class is passed on as it is. Anything
-            # else isn't an operand: operators return NotImplemented, so
-            # Python raises TypeError (or == gives False), and methods
-            # such as glb() raise TypeError.
-            if not isinstance(arg, AbstractInterval):
-                if func.__name__.startswith('__'):
-                    return cast('R', NotImplemented)
-                msg = (
-                    f'{func.__name__}() takes an interval or a value an '
-                    f'interval can be built from, not {type(arg).__name__!r}.'
-                )
-                raise _OperandError(msg) from None
-        return func(self, cast('S', arg))
+            other = _as_operand(self, arg, func.__name__)
+        except (IntervalError, _OperandError):
+            return cast('R', NotImplemented)
+        return func(self, other)
+    return wrapper
+
+
+def coerce_argument[S: AbstractInterval[Any, Any], R](
+    func: Callable[[S, S], R],
+) -> Callable[[S, object], R]:
+    """Make a method accept anything an interval can be built from."""
+    # For anything else the method raises: the bounds error for bounds such
+    # as [5, 1], and TypeError for values such as None.
+    def wrapper(self: S, arg: object) -> R:
+        return func(self, _as_operand(self, arg, func.__name__))
     return wrapper
 
 
@@ -666,13 +708,49 @@ class AbstractInterval[T: Comparable, D]:
     def _coerce_bound(
         self, value: object, unbounded: Infinity,
     ) -> T | Infinity:
-        """Return ``value`` as a bound, or ``unbounded`` for no bound."""
-        coerced = self.coerce_value(value)
+        """
+        Return ``value`` as a bound, or ``unbounded`` for no bound.
+
+        Returns:
+            ``value`` converted to ``type``, an infinite ``value`` as it is,
+            or ``unbounded`` if ``value`` is ``None`` or ``''``.
+
+        Raises:
+            InvalidBoundError: If ``value`` can't be converted to ``type``,
+                or is NaN.
+
+        """
+        try:
+            coerced = self.coerce_value(value)
+        except InvalidBoundError:
+            raise
+        except (
+            IntervalError, ValueError, TypeError, ArithmeticError,
+        ) as error:
+            # ArithmeticError covers decimal.InvalidOperation and
+            # OverflowError.
+            raise self._invalid_bound(value, str(error)) from error
         if coerced is None:
             return unbounded
-        # The coerce_* hooks return the bound type, or leave values they
-        # can't convert as they are for the bound checks to reject.
-        return cast('T | Infinity', coerced)
+        if isinstance(coerced, self.type):
+            if isinstance(coerced, (float, Decimal)) and _is_nan(coerced):
+                raise self._invalid_bound(value, 'NaN is not ordered')
+            return coerced
+        if is_infinite(coerced):
+            return cast('Infinity', coerced)
+        # The coerce_* hooks may leave values they can't convert as they
+        # are, such as object() for IntInterval.
+        raise self._invalid_bound(value)
+
+    def _invalid_bound(
+        self, value: object, reason: str = '',
+    ) -> InvalidBoundError:
+        """Return the error for a bound that ``type`` can't hold."""
+        msg = (
+            f'{value!r} is not a valid bound for {type(self).__name__}'
+            f'{f": {reason}" if reason else ""}.'
+        )
+        return InvalidBoundError(msg)
 
     def _round_inward(self, value: T | Infinity, *, up: bool) -> T | Infinity:
         """
@@ -1005,7 +1083,7 @@ class AbstractInterval[T: Comparable, D]:
             value <= self.upper if self.upper_inc else value < self.upper
         )
 
-    @coerce_interval
+    @coerce_argument
     def _contains_interval(self, other: Self) -> bool:
         """Return whether the interval ``other`` lies within this one."""
         lower_op = (
@@ -1177,7 +1255,7 @@ class AbstractInterval[T: Comparable, D]:
         """
         return _subtract(self, other)
 
-    @coerce_interval
+    @coerce_argument
     def glb(self, other: Self) -> Self:
         """
         Return the greatest lower bound of the intervals.
@@ -1219,7 +1297,7 @@ class AbstractInterval[T: Comparable, D]:
             step=self._shared_step(other),
         )
 
-    @coerce_interval
+    @coerce_argument
     def lub(self, other: Self) -> Self:
         """
         Return the least upper bound of the intervals.
@@ -1261,7 +1339,7 @@ class AbstractInterval[T: Comparable, D]:
             step=self._shared_step(other),
         )
 
-    @coerce_interval
+    @coerce_argument
     def inf(self, other: Self) -> Self:
         """
         Return the infimum of the intervals, which is their intersection.
@@ -1275,7 +1353,7 @@ class AbstractInterval[T: Comparable, D]:
         """
         return self & other
 
-    @coerce_interval
+    @coerce_argument
     def sup(self, other: Self) -> Self:
         """
         Return the supremum of the intervals, which is their union.
@@ -1526,17 +1604,23 @@ class IntInterval(NumberInterval[int, int]):
             ``obj`` as an int, or unchanged if it isn't a float or Decimal.
 
         Raises:
-            IntervalError: If ``obj`` has a fractional part, such as 3.5.
+            InvalidBoundError: If ``obj`` has a fractional part, such as 3.5.
 
         """
-        if isinstance(obj, (float, Decimal)):
-            if obj != int(obj):
+        if isinstance(obj, numbers.Integral):
+            # bool, and integer types such as NumPy's.
+            return int(obj)
+        if isinstance(obj, (numbers.Real, Decimal)):
+            # math.trunc() raises ValueError for NaN and OverflowError for
+            # infinity, which _coerce_bound() turns into InvalidBoundError.
+            whole = math.trunc(obj)
+            if obj != whole:
                 msg = (
                     f'Could not coerce {obj} to int. Decimal places would '
                     'be lost.'
                 )
-                raise IntervalError(msg)
-            return int(obj)
+                raise InvalidBoundError(msg)
+            return whole
         return obj
 
     def __int__(self) -> int:
@@ -1585,6 +1669,24 @@ class DateInterval(AbstractInterval[date, timedelta]):
 
         """
         return date.fromisoformat(value)
+
+    @override
+    def coerce_value(self, value: object) -> object:
+        """
+        Convert a bound to a date; a datetime becomes its date.
+
+            >>> DateInterval([datetime(2000, 1, 1, 12), datetime(2000, 1, 3)])
+            DateInterval('[2000-01-01, 2000-01-03]')
+
+        Returns:
+            The date, or ``None`` for no bound.
+
+        """
+        # datetime is a subclass of date, so it would be kept as it is,
+        # and dates and datetimes can't be compared.
+        if isinstance(value, datetime):
+            return value.date()
+        return super().coerce_value(value)
 
 
 class DateTimeInterval(AbstractInterval[datetime, timedelta]):
@@ -1635,12 +1737,12 @@ class CharacterInterval(AbstractInterval[str, None]):
             ``obj``, unchanged.
 
         Raises:
-            IntervalError: If ``obj`` is not a string.
+            InvalidBoundError: If ``obj`` is not a string.
 
         """
         if not isinstance(obj, str):
             msg = f'Type {obj.__class__.__name__} is not a string.'
-            raise IntervalError(msg)
+            raise InvalidBoundError(msg)
         return obj
 
 

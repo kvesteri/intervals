@@ -5,6 +5,7 @@ from .exc import (
     IllegalArgumentError,
     IntervalError,
     IntervalException,
+    InvalidBoundError,
     RangeBoundsError,
     RangeBoundsException,
 )
@@ -36,6 +37,7 @@ __all__ = (
     'IntervalError',
     'IntervalException',
     'IntervalFactory',
+    'InvalidBoundError',
     'NumberInterval',
     'RangeBoundsError',
     'RangeBoundsException',
