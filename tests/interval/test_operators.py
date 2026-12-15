@@ -220,7 +220,9 @@ class TestBinaryOperators:
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
         ('[2, 2]', '[5, 7)'),
-        ('(2, 3)', '(3, 4)'),
+        # (1, 3) holds only 2 and (3, 5) only 4. (2, 3) and (3, 4) were
+        # here, but both are empty, and empty intervals combine with any.
+        ('(1, 3)', '(3, 5)'),
     ))
     def test_and_operator_with_illegal_arguments(
         self,
@@ -235,7 +237,9 @@ class TestBinaryOperators:
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
         ('[2, 2]', '[5, 7)'),
-        ('(2, 3)', '(3, 4)'),
+        # (1, 3) holds only 2 and (3, 5) only 4. (2, 3) and (3, 4) were
+        # here, but both are empty, and empty intervals combine with any.
+        ('(1, 3)', '(3, 5)'),
     ))
     def test_or_operator_with_illegal_arguments(
         self,
@@ -369,3 +373,33 @@ class TestContainsValue:
         assert 2.0 in IntInterval([1, 3])
         assert IntInterval([2, 3]) in IntInterval([1, 3])
         assert [2, 3] in IntInterval([1, 3])
+
+
+class TestSetOperationsWithEmpty:
+    # An empty interval combined with one it wasn't "connected" to raised
+    # IllegalArgumentError, depending on where its bounds happened to be.
+    @pytest.mark.parametrize('other', (
+        IntInterval([1, 2]),
+        IntInterval.at_least(3),
+        IntInterval.all(),
+        IntInterval.from_string('[9, 9)'),
+    ))
+    def test_union(self, other: IntInterval) -> None:
+        empty = IntInterval.from_string('[5, 5)')
+        assert (other | empty) == other
+        assert (empty | other) == other
+
+    @pytest.mark.parametrize('other', (
+        IntInterval([1, 2]),
+        IntInterval.at_least(3),
+        IntInterval.all(),
+    ))
+    def test_intersection(self, other: IntInterval) -> None:
+        empty = IntInterval.from_string('[5, 5)')
+        assert (other & empty).empty
+        assert (empty & other).empty
+
+    def test_float_intervals(self) -> None:
+        empty = FloatInterval.from_string('(1.5, 1.5]')
+        assert (FloatInterval([7, 8]) | empty) == FloatInterval([7, 8])
+        assert (FloatInterval([7, 8]) & empty).empty

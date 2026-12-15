@@ -47,6 +47,7 @@ Unreleased
 - Fixed the open and closed ends of ``+`` and ``-``. A bound of a sum or difference is now included only if both bounds it comes from are, so ``FloatInterval.from_string('(1, 5)') - 1`` is ``(0.0, 4.0)`` (was ``[0.0, 4.0]``) and ``(1, 3] + [0, 1]`` is ``(1.0, 4.0]`` (was ``[1.0, 4.0]``). Discrete intervals are closed first, so ``[1, 3) + [1, 3)`` holds 2, 3 and 4. Arithmetic with an empty interval gives an empty interval
 - ``from_string()`` ignores whitespace around the interval; before, leading whitespace made the lower bound open and trailing whitespace the upper one. Malformed strings, such as ``'1, 5'``, ``'{1, 5}'``, ``'[1, 5'``, ``'[1, 2, 3]'`` and the empty string, now raise ``IntervalError`` instead of giving an interval or a ``ValueError``. Write ``'(,)'`` for an interval without bounds
 - ``hyphenized`` raises ``TypeError`` for empty intervals and intervals without a lower bound, which hyphen notation can't express; before, ``IntInterval.at_most(3).hyphenized`` gave ``' - 3'``, which reads back as ``-3``, and empty intervals gave one of their bounds. ``from_string()`` now reads a trailing hyphen after a negative number, such as ``'-3 -'``, which ``IntInterval.at_least(-3).hyphenized`` gives
+- ``|`` and ``&`` with an empty interval no longer depend on where its bounds are: the union is the other interval and the intersection is empty. Before, ``IntInterval([1, 2]) | IntInterval.from_string('[5, 5)')`` raised ``IllegalArgumentError`` while ``IntInterval([1, 9]) | IntInterval.from_string('[5, 5)')`` worked
 
 
 0.9.1 (2020-12-31)
