@@ -1462,7 +1462,7 @@ class AbstractInterval[T: Comparable, D]:
     @coerce_interval
     def __and__(self, other: Self) -> Self:
         """
-        Intersect two connected intervals.
+        Intersect two intervals.
 
         Like the other operators, it takes anything an interval can be
         built from, on either side:
@@ -1470,21 +1470,19 @@ class AbstractInterval[T: Comparable, D]:
             >>> IntInterval([1, 5]) & [2, 9]
             IntInterval('[2, 5]')
 
-        Intervals that only touch have no values in common, so their
-        intersection is an empty interval. Check for one with ``.empty`` or
-        ``if interval:``.
+        Intervals with no values in common, whether they only touch or
+        lie apart, intersect in an empty interval. Check for one with
+        ``.empty`` or ``if interval:``.
 
             >>> result = FloatInterval([0, 5]) & FloatInterval((5, 15))
             >>> result.empty, bool(result)
             (True, False)
+            >>> IntInterval([1, 3]) & IntInterval([7, 9])
+            IntInterval('[3, 3)')
 
         Returns:
             The values in both intervals, as an interval of the same class.
             It may be empty.
-
-        Raises:
-            IllegalArgumentError: If the intervals are not connected. An
-                empty interval intersects with any interval.
 
         """
         if not isinstance(other, AbstractInterval):
@@ -1496,8 +1494,16 @@ class AbstractInterval[T: Comparable, D]:
         if other.empty:
             return self.__class__(other)
         if not self.is_connected(other):
-            msg = 'Intersection is only supported for connected intervals.'
-            raise IllegalArgumentError(msg)
+            # Empty, at the end of the lower interval, which is finite
+            # since there is a gap after it. All empty intervals are
+            # equal, so where it is matters only to str() and the bounds.
+            end = min(self.upper, other.upper)
+            return self.__class__(
+                [end, end],
+                lower_inc=True,
+                upper_inc=False,
+                step=self._shared_step(other),
+            )
 
         lower = max(self.lower, other.lower)
         upper = min(self.upper, other.upper)

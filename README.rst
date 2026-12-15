@@ -320,7 +320,8 @@ An interval is empty if it contains no points:
 
 
 Empty intervals are allowed: for example, intersecting two intervals that
-only touch gives one. Check for them with ``empty`` or ``bool()``.
+only touch, or that lie apart, gives one. Check for them with ``empty`` or
+``bool()``.
 
 .. code-block:: python
 
