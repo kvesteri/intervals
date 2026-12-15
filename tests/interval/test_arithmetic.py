@@ -3,6 +3,7 @@ import operator
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 
@@ -265,8 +266,9 @@ class TestScaling:
         lambda: FloatInterval([1, 2]) * float('inf'),
         lambda: FloatInterval([1, 2]) * float('nan'),
         lambda: FloatInterval([1, 2]) * 'a',
+        # Cast, because mypy already knows dates can't be negated.
         lambda: operator.neg(
-            DateInterval([date(2000, 1, 1), date(2000, 1, 2)]),
+            cast('Any', DateInterval([date(2000, 1, 1), date(2000, 1, 2)])),
         ),
     ))
     def test_unsupported_raise_type_error(
