@@ -168,6 +168,7 @@ def canonicalize[IntervalT: AbstractInterval[Any, Any]](
         [lower, upper],
         lower_inc=lower_inc,
         upper_inc=upper_inc,
+        step=interval.step,
     )
 
 
@@ -262,7 +263,9 @@ def coerce_interval[S: AbstractInterval[Any, Any], R](
             is_infinite(arg)
         ):
             try:
-                if arg is not None:
+                # Intervals are immutable, so one of this class is used as
+                # it is rather than copied.
+                if arg is not None and not isinstance(arg, type(self)):
                     arg = type(self)(arg)
                 return func(self, cast('S', arg))
             except IntervalError:
@@ -369,6 +372,9 @@ class AbstractInterval[T: Comparable, D]:
 
         # Intervals are immutable, so __setattr__ refuses assignments; the
         # attributes are set here, once, with object.__setattr__.
+        if step is None and isinstance(bounds, type(self)):
+            # IntInterval(other) holds the same values as other.
+            step = bounds.step
         if step is not None:
             object.__setattr__(self, 'step', step)
         lower, upper, parsed_lower_inc, parsed_upper_inc = self.parser(
@@ -704,13 +710,14 @@ class AbstractInterval[T: Comparable, D]:
         return f'{opening}{lower},{upper}{closing}'
 
     def equals(self, other: AbstractInterval[T, D]) -> bool:
-        """Return whether ``other`` has exactly the same bounds and type."""
+        """Return whether ``other`` has the same bounds, type and step."""
         return (
             self.lower == other.lower and
             self.upper == other.upper and
             self.lower_inc == other.lower_inc and
             self.upper_inc == other.upper_inc and
-            self.type == other.type
+            self.type == other.type and
+            self.step == other.step
         )
 
     @override
@@ -757,6 +764,7 @@ class AbstractInterval[T: Comparable, D]:
             interval.upper_inc,
             interval.lower_inc,
             interval.type,
+            interval.step,
         ))
 
     @override
@@ -807,10 +815,88 @@ class AbstractInterval[T: Comparable, D]:
             other, AbstractInterval,
         ):
             return self._contains_value(other)
+        # Building an interval from another value would round it to the
+        # step, so 5.0 would be in [0, 10] with step 2. Such values are
+        # converted and compared directly instead.
+        if self.step:
+            value = self._as_bound_value(other)
+            if value is not None:
+                return self._contains_value(value)
         return self._contains_interval(other)
 
+    def _as_bound_value(self, other: object) -> T | None:
+        """
+        Convert a value that isn't an interval to the bound type.
+
+        Returns:
+            ``other`` as the bound type, or ``None`` if it is an interval,
+            a list or tuple, infinite, or can't be converted.
+
+        """
+        if isinstance(other, (AbstractInterval, list, tuple)) or (
+            is_infinite(other)
+        ):
+            return None
+        # A float converts as it is written, as in step rounding, so 0.3 is
+        # Decimal('0.3') rather than 0.29999999999999998889...
+        source = _to_decimal(other) if isinstance(other, float) else other
+        try:
+            return self.construct(source)
+        except (ValueError, TypeError, OverflowError, ArithmeticError):
+            return None
+
+    def _shared_step(self, other: AbstractInterval[T, D]) -> D | None:
+        """
+        Return the step for an interval made from this one and ``other``.
+
+        Returns:
+            The step both intervals have, or ``None`` for the class default
+            if they differ: the sum of [0, 10] with step 2 and [1, 5] with
+            step 1 holds odd numbers too.
+
+        """
+        return self.step if self.step == other.step else None
+
+    def _on_step(self, value: T | Infinity) -> bool:
+        """
+        Return whether ``value`` is one of the steps of the interval.
+
+        Number intervals round their bounds to multiples of the step, so a
+        value is one of their steps if rounding leaves it as it is. Other
+        intervals don't round, and hold every value between their bounds.
+
+        Returns:
+            ``True`` if rounding ``value`` to the step doesn't change it.
+
+        """
+        return bool(self.round_value_by_step(value) == value)
+
+    def _steps_fit(self, other: AbstractInterval[T, D]) -> bool:
+        """Return whether all values of ``other`` are this one's steps."""
+        if not self.step or self.step == other.step or other.empty:
+            # Bounds are rounded to multiples of the step, so an interval
+            # with the same step holds only multiples of it.
+            return True
+        if other.discrete:
+            closed = canonicalize(other, lower_inc=True, upper_inc=True)
+            if closed.degenerate:
+                return self._on_step(closed.lower)
+            # Bounds are multiples of the step, so other's values are
+            # multiples of other.step, and of this step if other.step is.
+            other_step = cast('T', other.step)
+            return self._on_step(other_step) and all(
+                self._on_step(bound)
+                for bound in (closed.lower, closed.upper)
+                if not is_infinite(bound)
+            )
+        # A continuous interval holds values between the steps, unless it
+        # holds a single value.
+        return other.degenerate and self._on_step(other.lower)
+
     def _contains_value(self, value: T) -> bool:
-        """Return whether ``value`` lies between the bounds."""
+        """Return whether ``value`` is one of the interval's values."""
+        if not self._on_step(value):
+            return False
         above_lower = (
             self.lower <= value if self.lower_inc else self.lower < value
         )
@@ -835,6 +921,9 @@ class AbstractInterval[T: Comparable, D]:
         return bool(
             lower_op(self.lower, other.lower) and
             upper_op(self.upper, other.upper),
+        ) and (
+            # Values that aren't intervals were compared as they are.
+            not isinstance(other, AbstractInterval) or self._steps_fit(other)
         )
 
     @property
@@ -938,6 +1027,7 @@ class AbstractInterval[T: Comparable, D]:
             ],
             lower_inc=self.lower_inc if self < other else other.lower_inc,
             upper_inc=self.upper_inc if self > other else other.upper_inc,
+            step=self._shared_step(other),
         )
 
     __radd__ = __add__
@@ -951,10 +1041,13 @@ class AbstractInterval[T: Comparable, D]:
             The difference, as an interval of the same class.
 
         """
-        return self.__class__([
-            operator.sub(self.lower, other.upper),
-            operator.sub(self.upper, other.lower),
-        ])
+        return self.__class__(
+            [
+                operator.sub(self.lower, other.upper),
+                operator.sub(self.upper, other.lower),
+            ],
+            step=self._shared_step(other),
+        )
 
     @coerce_interval
     def glb(self, other: Self) -> Self:
@@ -995,6 +1088,7 @@ class AbstractInterval[T: Comparable, D]:
             [lower, upper],
             lower_inc=lower_inc,
             upper_inc=upper_inc,
+            step=self._shared_step(other),
         )
 
     @coerce_interval
@@ -1036,6 +1130,7 @@ class AbstractInterval[T: Comparable, D]:
             [lower, upper],
             lower_inc=lower_inc,
             upper_inc=upper_inc,
+            step=self._shared_step(other),
         )
 
     @coerce_interval
@@ -1069,10 +1164,13 @@ class AbstractInterval[T: Comparable, D]:
     @coerce_interval
     def __rsub__(self, other: Self) -> Self:
         """Subtract this interval from ``other``."""
-        return self.__class__([
-            operator.sub(other.lower, self.upper),
-            operator.sub(other.upper, self.lower),
-        ])
+        return self.__class__(
+            [
+                operator.sub(other.lower, self.upper),
+                operator.sub(other.upper, self.lower),
+            ],
+            step=self._shared_step(other),
+        )
 
     def __and__(
         self,
@@ -1128,6 +1226,7 @@ class AbstractInterval[T: Comparable, D]:
             [lower, upper],
             lower_inc=lower_inc,
             upper_inc=upper_inc,
+            step=self._shared_step(other),
         )
 
     def __or__(
@@ -1168,6 +1267,7 @@ class AbstractInterval[T: Comparable, D]:
             [lower, upper],
             lower_inc=lower_inc,
             upper_inc=upper_inc,
+            step=self._shared_step(other),
         )
 
     def is_connected(self, other: AbstractInterval[T, D]) -> bool:
@@ -1232,6 +1332,20 @@ class NumberInterval[T: Comparable, D](AbstractInterval[T, D]):
         rounded = steps * step
         # -0.3 rounds to Decimal('-0'); return zero without the sign.
         return self.construct(rounded or abs(rounded))
+
+    @override
+    def _on_step(self, value: T | Infinity) -> bool:
+        """
+        Return whether ``value`` is a multiple of the step.
+
+        Returns:
+            ``True`` if rounding ``value`` to the step doesn't change it.
+
+        """
+        # Integers need no Decimal arithmetic; `in` checks every value.
+        if isinstance(value, int) and isinstance(self.step, int):
+            return not value % self.step
+        return super()._on_step(value)
 
 
 class IntInterval(NumberInterval[int, int]):
