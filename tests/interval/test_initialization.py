@@ -9,7 +9,6 @@ from infinity import inf
 
 from intervals import (
     AbstractInterval,
-    CharacterInterval,
     DateInterval,
     DateTimeInterval,
     DecimalInterval,
@@ -126,41 +125,6 @@ class TestIntervalInit:
         assert interval.lower_inc
         assert interval.upper_inc
 
-    def test_supports_character_intervals(self) -> None:
-        interval = CharacterInterval(('a', 'z'))
-        assert interval.lower == 'a'
-        assert interval.upper == 'z'
-        assert not interval.lower_inc
-        assert not interval.upper_inc
-
-    def test_supports_characters_from_strings(self) -> None:
-        interval = CharacterInterval.from_string('A-Z')
-        assert interval.lower == 'A'
-        assert interval.upper == 'Z'
-        assert interval.lower_inc
-        assert interval.upper_inc
-
-    def test_supports_characters_with_spaces(self) -> None:
-        interval = CharacterInterval.from_string('A - Z')
-        assert interval.lower == 'A'
-        assert interval.upper == 'Z'
-        assert interval.lower_inc
-        assert interval.upper_inc
-
-    def test_empty_string_as_upper_character_bound(self) -> None:
-        interval = CharacterInterval.from_string('[a,)')
-        assert interval.lower == 'a'
-        assert interval.upper == inf
-        assert interval.lower_inc
-        assert not interval.upper_inc
-
-    def test_empty_string_as_lower_bound_for_char_interval(self) -> None:
-        interval = CharacterInterval.from_string('[,a)')
-        assert interval.lower == -inf
-        assert interval.upper == 'a'
-        assert interval.lower_inc
-        assert not interval.upper_inc
-
     @pytest.mark.parametrize(
         ('number_range', 'lower', 'upper'),
         (
@@ -187,14 +151,13 @@ class TestIntervalInit:
             (IntInterval, (3, 2)),
             (IntInterval, [4, 2]),
             (IntInterval, (float('inf'), 2)),
-            (CharacterInterval, ('c', 'b')),
-            (CharacterInterval, ('d', 'b')),
-            (CharacterInterval, (inf, 'b')),
+            (FloatInterval, (3.5, 2)),
+            (FloatInterval, (inf, 2.5)),
         ),
     )
     def test_raises_exception_for_badly_constructed_range(
         self,
-        constructor: type[IntInterval] | type[CharacterInterval],
+        constructor: type[IntInterval] | type[FloatInterval],
         number_range: Sequence[object],
     ) -> None:
         with pytest.raises(RangeBoundsError):
@@ -214,7 +177,6 @@ class TestTypeGuessing:
             ([1.0, 2.0], float),
             ([Decimal('2.0'), 9], float),
             ([date(2000, 1, 1), inf], date),
-            (('a', 'e'), str),
         ),
     )
     def test_guesses_types(
@@ -243,8 +205,6 @@ class TestTypeGuessing:
                     "2000-01-02 00:00:00)')"
                 ),
             ),
-            ('[a, c]', "CharacterInterval('[a, c]')"),
-            ('[1, b]', "CharacterInterval('[1, b]')"),
         ),
     )
     def test_guesses_types_from_strings(
@@ -255,9 +215,16 @@ class TestTypeGuessing:
         # Every string used to give a CharacterInterval.
         assert repr(Interval.from_string(value)) == expected
 
-    def test_string_no_type_accepts(self) -> None:
+    @pytest.mark.parametrize('value', ('[b, a]', '[a, c]', '[1, b]', 'A-Z'))
+    def test_string_no_type_accepts(self, value: str) -> None:
+        # Strings that weren't numbers or dates gave a CharacterInterval,
+        # which has been removed.
         with pytest.raises(IntervalError, match='Could not initialize'):
-            Interval.from_string('[b, a]')
+            Interval.from_string(value)
+
+    def test_strings_no_type_accepts(self) -> None:
+        with pytest.raises(IntervalError, match='Could not initialize'):
+            Interval(['a', 'c'])
 
 
 class TestStringFormat:
@@ -306,8 +273,6 @@ class TestInvalidBounds:
         (DateInterval, [1, 2]),
         (DateInterval, ['2000-13-01', '2000-01-01']),
         (DateTimeInterval, [1, 2]),
-        (CharacterInterval, [1, 2]),
-        (CharacterInterval, [b'a', 'c']),
     ))
     def test_raise_invalid_bound_error(
         self,
