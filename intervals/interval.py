@@ -36,7 +36,7 @@ from .exc import (
     InvalidBoundError,
     RangeBoundsError,
 )
-from .parser import IntervalParser, IntervalStringParser
+from .parser import IntervalParser, IntervalStringParser, quote_bound
 
 if TYPE_CHECKING:
     import builtins
@@ -879,8 +879,13 @@ class AbstractInterval[T: Comparable, D]:
         """Return the interval in bracket notation, such as ``'[1, 5)'``."""
         opening = '[' if self.lower_inc else '('
         closing = ']' if self.upper_inc else ')'
-        lower = '' if is_infinite(self.lower) else str(self.lower)
-        upper = '' if is_infinite(self.upper) else f' {self.upper}'
+        # Bounds with a comma or surrounding whitespace, which only
+        # strings can have, are quoted so that from_string() reads them back.
+        lower = upper = ''
+        if not is_infinite(self.lower):
+            lower = quote_bound(str(self.lower))
+        if not is_infinite(self.upper):
+            upper = f' {quote_bound(str(self.upper))}'
         return f'{opening}{lower},{upper}{closing}'
 
     def equals(self, other: AbstractInterval[T, D]) -> bool:

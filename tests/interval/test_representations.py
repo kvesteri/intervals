@@ -1,6 +1,6 @@
 import pytest
 
-from intervals import IntInterval
+from intervals import CharacterInterval, IntInterval
 
 
 @pytest.mark.parametrize(('interval', 'string'), (
@@ -49,3 +49,55 @@ def test_hyphenized_refuses_what_it_cannot_write(
 def test_trailing_hyphen_after_negative_number() -> None:
     # '-3 -' raised ValueError.
     assert IntInterval.from_string('-3 -') == IntInterval([-3, None])
+
+
+@pytest.mark.parametrize('bounds', (
+    ['a', 'b,c'],
+    [' a', 'b '],
+    ['say "hi"', 'z'],
+    ['back\\slash', 'z'],
+    [',', '\\'],
+    ['a', 'x, y, z'],
+))
+def test_character_interval_str_round_trips(bounds: list[str]) -> None:
+    # Commas broke parsing, surrounding whitespace was stripped, and quotes
+    # and backslashes didn't survive.
+    for lower_inc in (True, False):
+        interval = CharacterInterval(bounds, lower_inc=lower_inc)
+        assert CharacterInterval.from_string(str(interval)).equals(interval)
+
+
+@pytest.mark.parametrize(('interval', 'string'), (
+    (CharacterInterval(['a', 'b,c']), '[a, "b,c"]'),
+    (CharacterInterval([' a', 'b']), '[" a", b]'),
+    (CharacterInterval(['say "hi"', 'z']), r'["say \"hi\"", z]'),
+    (CharacterInterval(['a\\b', 'z']), r'["a\\b", z]'),
+    (CharacterInterval(['a', 'b c']), '[a, b c]'),
+    (CharacterInterval.at_least('a,b'), '["a,b",)'),
+))
+def test_str_quotes_bounds_that_need_it(
+    interval: CharacterInterval,
+    string: str,
+) -> None:
+    assert str(interval) == string
+
+
+@pytest.mark.parametrize(('string', 'bounds'), (
+    ('["a, b", c]', ('a, b', 'c')),
+    ('[" a ", b]', (' a ', 'b')),
+    (r'["a\"b", c]', ('a"b', 'c')),
+    ('[a, "b"]', ('a', 'b')),
+    ('[, "x"]', (None, 'x')),
+))
+def test_from_string_reads_quoted_bounds(
+    string: str,
+    bounds: tuple[str | None, str],
+) -> None:
+    assert CharacterInterval.from_string(string) == CharacterInterval(
+        list(bounds),
+    )
+
+
+def test_numbers_are_written_as_before() -> None:
+    assert str(IntInterval.from_string('(1, 5]')) == '(1, 5]'
+    assert str(IntInterval.at_most(3)) == '(, 3]'

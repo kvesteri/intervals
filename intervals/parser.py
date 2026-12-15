@@ -1,5 +1,6 @@
 """Parse interval bounds from strings, sequences and objects."""
 
+import re
 from collections.abc import Sequence
 from typing import cast, Protocol
 
@@ -30,9 +31,48 @@ class IntervalLike(Protocol):
 
 # '-3 - -1' splits on '-' into four parts: ['', '3', '', '1'].
 _MAX_HYPHEN_PARTS = 4
-# An interval has two bounds; '[,]' is the shortest bracketed interval.
-_BOUNDS = 2
-_MIN_BRACKETED_LENGTH = 3
+# A bound in bracket notation: either written in double quotes, with
+# backslash escapes, or anything up to the comma.
+_BOUND = r'\s*(?:"(?P<{0}_quoted>(?:[^"\\]|\\.)*)"|(?P<{0}>[^,]*?))\s*'
+_BRACKETED = re.compile(
+    r'(?P<opening>[\[(])' +
+    _BOUND.format('lower') + ',' + _BOUND.format('upper') +
+    r'(?P<closing>[\])])',
+    re.DOTALL,
+)
+# Characters that make a bound need quotes in bracket notation.
+_SPECIAL = frozenset(',"\\')
+
+
+def quote_bound(text: str) -> str:
+    r"""
+    Write a bound for bracket notation, in quotes if it needs them.
+
+    A bound needs quotes if it holds a comma, a double quote or a
+    backslash, or starts or ends with whitespace, which parsing strips:
+
+        >>> quote_bound('a, b')
+        '"a, b"'
+        >>> quote_bound('say "hi"')
+        '"say \\"hi\\""'
+
+    Returns:
+        ``text`` as it is, or in double quotes with ``"`` and ``\``
+        escaped by a backslash.
+
+    """
+    if text != text.strip() or not _SPECIAL.isdisjoint(text):
+        escaped = text.replace('\\', '\\\\').replace('"', '\\"')
+        return f'"{escaped}"'
+    return text
+
+
+def _unquote(match: re.Match[str], name: str) -> str:
+    """Return the bound ``name`` matched, without quotes and escapes."""
+    quoted = match.group(f'{name}_quoted')
+    if quoted is None:
+        return match.group(name)
+    return re.sub(r'\\(.)', r'\1', quoted, flags=re.DOTALL)
 
 
 def strip(a: str) -> str:
@@ -67,8 +107,15 @@ class IntervalStringParser:
 
     @staticmethod
     def parse_bounded_range(value: str) -> tuple[list[str], bool, bool]:
-        """
+        r"""
         Parse bracket notation such as ``'[1, 5)'``.
+
+        A bound may be written in double quotes, with ``\"`` for a quote
+        and ``\\`` for a backslash, to hold a comma or surrounding
+        whitespace, as ``str()`` writes such bounds:
+
+            >>> IntervalStringParser.parse_bounded_range('["a, b", c)')
+            (['a, b', 'c'], True, False)
 
         Returns:
             The lower and upper bound as strings, and whether each is
@@ -76,24 +123,18 @@ class IntervalStringParser:
 
         Raises:
             IntervalError: If ``value`` doesn't start with ``[`` or ``(``,
-                end with ``]`` or ``)``, and hold exactly one comma.
+                end with ``]`` or ``)``, and hold exactly one comma outside
+                quotes.
 
         """
-        value = value.strip()
-        values = value[1:-1].split(',')
-        if (
-            len(value) < _MIN_BRACKETED_LENGTH or
-            value[0] not in '[(' or
-            value[-1] not in '])' or
-            len(values) != _BOUNDS
-        ):
-            msg = f'Unknown interval format given: {value!r}.'
+        match = _BRACKETED.fullmatch(value.strip())
+        if match is None:
+            msg = f'Unknown interval format given: {value.strip()!r}.'
             raise IntervalError(msg)
-        lower, upper = map(strip, values)
         return (
-            [lower, upper],
-            value[0] == '[',
-            value[-1] == ']',
+            [_unquote(match, 'lower'), _unquote(match, 'upper')],
+            match.group('opening') == '[',
+            match.group('closing') == ']',
         )
 
     @staticmethod
