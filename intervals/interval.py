@@ -10,7 +10,6 @@ Background reading:
 
 from __future__ import annotations
 
-import contextlib
 import operator
 import warnings
 from datetime import date, datetime, timedelta
@@ -327,12 +326,27 @@ def coerce_interval[S: AbstractInterval[Any, Any], R](
                 except IntervalError:
                     return cast('R', NotImplemented)
             return func(self, cast('S', arg))
-        with contextlib.suppress(ValueError, TypeError, OverflowError):
+        try:
             arg = type(self)(self.construct(arg))
-        # If arg couldn't be converted, the method gets it as it is and
-        # fails on it; __eq__ returns NotImplemented for it.
+        except (ValueError, TypeError, OverflowError):
+            # An interval of another class is passed on as it is. Anything
+            # else isn't an operand: operators return NotImplemented, so
+            # Python raises TypeError (or == gives False), and methods
+            # such as glb() raise TypeError.
+            if not isinstance(arg, AbstractInterval):
+                if func.__name__.startswith('__'):
+                    return cast('R', NotImplemented)
+                msg = (
+                    f'{func.__name__}() takes an interval or a value an '
+                    f'interval can be built from, not {type(arg).__name__!r}.'
+                )
+                raise _OperandError(msg) from None
         return func(self, cast('S', arg))
     return wrapper
+
+
+class _OperandError(TypeError):
+    """Raised by coerce_interval for an operand that isn't an interval."""
 
 
 class AbstractInterval[T: Comparable, D]:
@@ -904,7 +918,12 @@ class AbstractInterval[T: Comparable, D]:
             value = self._as_bound_value(other)
             if value is not None:
                 return self._contains_value(value)
-        return self._contains_interval(other)
+        try:
+            return self._contains_interval(other)
+        except _OperandError:
+            # Like range(), an interval holds nothing that isn't one of
+            # its values: None in IntInterval([1, 5]) is False.
+            return False
 
     def _as_bound_value(self, other: object) -> T | None:
         """

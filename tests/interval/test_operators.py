@@ -447,3 +447,65 @@ class TestSetOperationsCoerceOperands:
             _ = IntInterval([1, 5]) & [7, 9]
         with pytest.raises(IllegalArgumentError):
             _ = [7, 9] | IntInterval([1, 5])
+
+
+NON_OPERANDS = (None, object(), 'a', {1}, date(2000, 1, 1))
+
+
+class TestNonIntervalOperands:
+    # Operands that can't be made an interval used to raise AttributeError,
+    # such as "'NoneType' object has no attribute 'lower'".
+    @pytest.mark.parametrize('operand', NON_OPERANDS)
+    def test_not_in_interval(self, operand: object) -> None:
+        assert operand not in IntInterval([1, 5])
+
+    @pytest.mark.parametrize('operand', NON_OPERANDS)
+    def test_not_in_unbounded_interval(self, operand: object) -> None:
+        # 'a' in IntInterval.all() was True.
+        assert operand not in IntInterval.all()
+
+    @pytest.mark.parametrize('operand', (None, 1))
+    @pytest.mark.parametrize('interval', (
+        DateInterval.all(),
+        CharacterInterval.all(),
+    ))
+    def test_not_in_other_types(
+        self,
+        interval: DateInterval | CharacterInterval,
+        operand: object,
+    ) -> None:
+        assert operand not in interval
+
+    @pytest.mark.parametrize('operand', NON_OPERANDS)
+    @pytest.mark.parametrize('operation', (
+        operator.lt,
+        operator.le,
+        operator.gt,
+        operator.ge,
+        operator.add,
+        operator.sub,
+        lambda interval, operand: operand < interval,
+        lambda interval, operand: operand - interval,
+    ))
+    def test_operators_raise_type_error(
+        self,
+        operation: Callable[[IntInterval, object], object],
+        operand: object,
+    ) -> None:
+        with pytest.raises(TypeError, match=r'not supported|unsupported'):
+            operation(IntInterval([1, 5]), operand)
+
+    @pytest.mark.parametrize('operand', NON_OPERANDS)
+    @pytest.mark.parametrize('method', ('glb', 'lub', 'inf', 'sup'))
+    def test_methods_raise_type_error(
+        self,
+        method: str,
+        operand: object,
+    ) -> None:
+        with pytest.raises(TypeError, match=rf'{method}\(\) takes'):
+            getattr(IntInterval([1, 5]), method)(operand)
+
+    @pytest.mark.parametrize('operand', NON_OPERANDS)
+    def test_equality_is_false(self, operand: object) -> None:
+        assert (IntInterval([1, 5]) == operand) is False
+        assert (IntInterval([1, 5]) != operand) is True

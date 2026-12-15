@@ -49,6 +49,7 @@ Unreleased
 - ``hyphenized`` raises ``TypeError`` for empty intervals and intervals without a lower bound, which hyphen notation can't express; before, ``IntInterval.at_most(3).hyphenized`` gave ``' - 3'``, which reads back as ``-3``, and empty intervals gave one of their bounds. ``from_string()`` now reads a trailing hyphen after a negative number, such as ``'-3 -'``, which ``IntInterval.at_least(-3).hyphenized`` gives
 - ``|`` and ``&`` with an empty interval no longer depend on where its bounds are: the union is the other interval and the intersection is empty. Before, ``IntInterval([1, 2]) | IntInterval.from_string('[5, 5)')`` raised ``IllegalArgumentError`` while ``IntInterval([1, 9]) | IntInterval.from_string('[5, 5)')`` worked
 - ``&`` and ``|`` take lists, tuples and single values on either side, like the other operators: ``IntInterval([1, 5]) & [2, 9]`` is ``[2, 5]`` and ``6 | IntInterval([1, 5])`` is ``[1, 6]``. Before, they raised ``AttributeError``. Operands that can't be made an interval raise ``TypeError``
+- Operands that can't be made an interval, such as ``None``, a string or a set for an ``IntInterval``, no longer raise ``AttributeError``. ``in`` gives ``False`` (``'a' in IntInterval.all()`` was ``True``), the operators raise ``TypeError``, and ``glb()``, ``lub()``, ``inf()`` and ``sup()`` raise ``TypeError`` with a message naming the operand's type
 
 
 0.9.1 (2020-12-31)
