@@ -50,7 +50,7 @@ class TestComparisonOperators:
         assert comparison is result
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
-        (IntInterval.from_string(''), CharacterInterval.from_string('')),
+        (IntInterval([None, None]), CharacterInterval([None, None])),
         (IntInterval([1, 2]), FloatInterval([1, 2])),
         (
             DateInterval([date(2000, 1, 1), date(2000, 1, 2)]),

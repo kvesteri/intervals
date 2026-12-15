@@ -30,6 +30,9 @@ class IntervalLike(Protocol):
 
 # '-3 - -1' splits on '-' into four parts: ['', '3', '', '1'].
 _MAX_HYPHEN_PARTS = 4
+# An interval has two bounds; '[,]' is the shortest bracketed interval.
+_BOUNDS = 2
+_MIN_BRACKETED_LENGTH = 3
 
 
 def strip(a: str) -> str:
@@ -41,15 +44,51 @@ class IntervalStringParser:
     """Parse intervals written as strings."""
 
     def parse_string(self, value: str) -> tuple[list[str], bool, bool]:
-        """Parse ``'[1, 5)'`` or ``'1 - 5'`` into bounds and flags."""
+        """
+        Parse ``'[1, 5)'`` or ``'1 - 5'`` into bounds and flags.
+
+        Surrounding whitespace is ignored.
+
+        Returns:
+            The lower and upper bound as strings, and whether each is
+            included.
+
+        Raises:
+            IntervalError: If ``value`` is empty, or not in either format.
+
+        """
+        value = value.strip()
+        if not value:
+            msg = 'Unknown interval format given.'
+            raise IntervalError(msg)
         if ',' not in value:
             return self.parse_hyphen_range(value)
         return self.parse_bounded_range(value)
 
     @staticmethod
     def parse_bounded_range(value: str) -> tuple[list[str], bool, bool]:
-        """Parse bracket notation such as ``'[1, 5)'``."""
-        values = value.strip()[1:-1].split(',')
+        """
+        Parse bracket notation such as ``'[1, 5)'``.
+
+        Returns:
+            The lower and upper bound as strings, and whether each is
+            included.
+
+        Raises:
+            IntervalError: If ``value`` doesn't start with ``[`` or ``(``,
+                end with ``]`` or ``)``, and hold exactly one comma.
+
+        """
+        value = value.strip()
+        values = value[1:-1].split(',')
+        if (
+            len(value) < _MIN_BRACKETED_LENGTH or
+            value[0] not in '[(' or
+            value[-1] not in '])' or
+            len(values) != _BOUNDS
+        ):
+            msg = f'Unknown interval format given: {value!r}.'
+            raise IntervalError(msg)
         lower, upper = map(strip, values)
         return (
             [lower, upper],
