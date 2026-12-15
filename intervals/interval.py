@@ -1078,12 +1078,29 @@ class AbstractInterval[T: Comparable, D]:
         """
         The interval in hyphen notation, such as ``'1 - 5'``.
 
+        ``from_string()`` reads it back. An interval without an upper bound
+        is written with a trailing hyphen; like all hyphen ranges, it reads
+        back with both ends closed, so whether infinity itself is in the
+        interval isn't kept:
+
+            >>> IntInterval.at_least(-3).hyphenized
+            '-3 -'
+            >>> IntInterval.from_string('-3 -')
+            IntInterval('[-3,]')
+
         Raises:
-            TypeError: If the interval is not discrete.
+            TypeError: If the interval is not discrete, is empty, or has
+                no lower bound: ``' - 3'`` would read back as ``-3``.
 
         """
         if not self.discrete:
             msg = 'Only discrete intervals have hyphenized format.'
+            raise TypeError(msg)
+        if self.empty:
+            msg = 'Empty intervals have no hyphenized format.'
+            raise TypeError(msg)
+        if is_infinite(self.lower):
+            msg = 'Intervals without a lower bound have no hyphenized format.'
             raise TypeError(msg)
         c = canonicalize(self, lower_inc=True, upper_inc=True)
 
