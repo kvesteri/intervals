@@ -1301,9 +1301,16 @@ class AbstractInterval[T: Comparable, D]:
             It may be empty.
 
         Raises:
-            IllegalArgumentError: If the intervals are not connected.
+            IllegalArgumentError: If the intervals are not connected. An
+                empty interval intersects with any interval.
 
         """
+        # The intersection with an empty interval is empty, wherever its
+        # bounds happen to be.
+        if self.empty:
+            return self
+        if other.empty:
+            return self.__class__(other)
         if not self.is_connected(other):
             msg = 'Intersection is only supported for connected intervals.'
             raise IllegalArgumentError(msg)
@@ -1345,6 +1352,12 @@ class AbstractInterval[T: Comparable, D]:
         """
         Unite two connected intervals.
 
+        An empty interval adds no values, so it can be united with any
+        interval, wherever its bounds are:
+
+            >>> IntInterval([1, 2]) | IntInterval.from_string('[5, 5)')
+            IntInterval('[1, 2]')
+
         Returns:
             The values in either interval, as an interval of the same class.
 
@@ -1352,6 +1365,10 @@ class AbstractInterval[T: Comparable, D]:
             IllegalArgumentError: If the intervals are not connected.
 
         """
+        if other.empty:
+            return self
+        if self.empty:
+            return self.__class__(other)
         if not self.is_connected(other):
             msg = 'Union is not continuous.'
             raise IllegalArgumentError(msg)
