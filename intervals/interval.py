@@ -253,6 +253,63 @@ def _bounds_connected(
     )
 
 
+def _closed_operands[IntervalT: AbstractInterval[Any, Any]](
+    first: IntervalT,
+    second: IntervalT,
+) -> tuple[IntervalT, IntervalT]:
+    """
+    Return the operands of interval arithmetic, closed if discrete.
+
+    [1, 3) holds only 1 and 2, so [1, 3) + [1, 3) is [2, 4], not [2, 6).
+    Closed discrete bounds are values of the interval, and so are the
+    sums and differences of them.
+
+    Returns:
+        The operands, as closed intervals if both are discrete.
+
+    """
+    # An operand that couldn't be made an interval, such as 'a', is passed
+    # on to fail in the arithmetic.
+    if getattr(first, 'discrete', False) and getattr(
+        second, 'discrete', False,
+    ):
+        return (
+            canonicalize(first, lower_inc=True, upper_inc=True),
+            canonicalize(second, lower_inc=True, upper_inc=True),
+        )
+    return first, second
+
+
+def _subtract[IntervalT: AbstractInterval[Any, Any]](
+    minuend: IntervalT,
+    subtrahend: IntervalT,
+) -> IntervalT:
+    """
+    Return ``minuend - subtrahend``: [a, b] - [c, d] = [a - d, b - c].
+
+    Returns:
+        The difference, as an interval of the class of ``minuend``. Each
+        bound is included only if both bounds it comes from are.
+
+    """
+    first, second = _closed_operands(minuend, subtrahend)
+    # The arithmetic comes first, so that operands that aren't intervals
+    # fail in it with TypeError.
+    bounds = [
+        operator.sub(first.lower, second.upper),
+        operator.sub(first.upper, second.lower),
+    ]
+    if minuend.empty or subtrahend.empty:
+        return subtrahend if subtrahend.empty else minuend
+    return minuend.__class__(
+        bounds,
+        lower_inc=first.lower_inc and second.upper_inc,
+        upper_inc=first.upper_inc and second.lower_inc,
+        # The step both share, as in AbstractInterval._shared_step().
+        step=minuend.step if minuend.step == subtrahend.step else None,
+    )
+
+
 def coerce_interval[S: AbstractInterval[Any, Any], R](
     func: Callable[[S, S], R],
 ) -> Callable[[S, object], R]:
@@ -1041,17 +1098,27 @@ class AbstractInterval[T: Comparable, D]:
         """
         Add intervals: [a, b] + [c, d] = [a + c, b + d].
 
+        A bound of the sum is included only if both bounds it is the sum of
+        are, and adding an empty interval gives an empty one:
+
+            >>> FloatInterval.from_string('(1, 3]') + FloatInterval([0, 1])
+            FloatInterval('(1.0, 4.0]')
+
         Returns:
             The sum, as an interval of the same class.
 
         """
+        first, second = _closed_operands(self, other)
+        bounds = [
+            operator.add(first.lower, second.lower),
+            operator.add(first.upper, second.upper),
+        ]
+        if self.empty or other.empty:
+            return self if self.empty else other
         return self.__class__(
-            [
-                operator.add(self.lower, other.lower),
-                operator.add(self.upper, other.upper),
-            ],
-            lower_inc=self.lower_inc if self < other else other.lower_inc,
-            upper_inc=self.upper_inc if self > other else other.upper_inc,
+            bounds,
+            lower_inc=first.lower_inc and second.lower_inc,
+            upper_inc=first.upper_inc and second.upper_inc,
             step=self._shared_step(other),
         )
 
@@ -1062,17 +1129,17 @@ class AbstractInterval[T: Comparable, D]:
         """
         Subtract intervals: [a, b] - [c, d] = [a - d, b - c].
 
+        A bound of the difference is included only if both bounds it comes
+        from are:
+
+            >>> FloatInterval.from_string('(1, 5)') - 1
+            FloatInterval('(0.0, 4.0)')
+
         Returns:
             The difference, as an interval of the same class.
 
         """
-        return self.__class__(
-            [
-                operator.sub(self.lower, other.upper),
-                operator.sub(self.upper, other.lower),
-            ],
-            step=self._shared_step(other),
-        )
+        return _subtract(self, other)
 
     @coerce_interval
     def glb(self, other: Self) -> Self:
@@ -1188,14 +1255,14 @@ class AbstractInterval[T: Comparable, D]:
 
     @coerce_interval
     def __rsub__(self, other: Self) -> Self:
-        """Subtract this interval from ``other``."""
-        return self.__class__(
-            [
-                operator.sub(other.lower, self.upper),
-                operator.sub(other.upper, self.lower),
-            ],
-            step=self._shared_step(other),
-        )
+        """
+        Subtract this interval from ``other``.
+
+        Returns:
+            The difference, as an interval of the same class.
+
+        """
+        return _subtract(other, self)
 
     def __and__(
         self,

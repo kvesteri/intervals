@@ -44,6 +44,7 @@ Unreleased
 - ``in`` now respects the step: ``5 in IntInterval([0, 10], step=2)`` is ``False``, and an interval is in a stepped one only if all its values are steps of it. As a result, a continuous interval such as ``FloatInterval([1.5, 2])`` is no longer in an ``IntInterval``, and a list such as ``[2, 4]`` means every integer from 2 to 4
 - **Breaking:** bounds that are not multiples of the step now round inward instead of to the nearest multiple, so an interval holds exactly the steps between the given bounds: ``IntInterval([1, 5], step=3)`` is ``[3, 3]`` (was ``[0, 6]``, which added 0 and 6), and ``IntInterval.open(1, 5, step=2)`` is ``[2, 4]`` (was ``(2, 6)``, which lost 2). A bound that moves becomes closed, and bounds with no step between them give an empty interval. Bounds that are multiples of the step are unchanged
 - Fixed ``Interval.from_string()`` always returning a ``CharacterInterval``. It now tries integers, floats, dates and datetimes before falling back to characters: ``Interval.from_string('[1, 5)')`` is ``IntInterval('[1, 5)')``
+- Fixed the open and closed ends of ``+`` and ``-``. A bound of a sum or difference is now included only if both bounds it comes from are, so ``FloatInterval.from_string('(1, 5)') - 1`` is ``(0.0, 4.0)`` (was ``[0.0, 4.0]``) and ``(1, 3] + [0, 1]`` is ``(1.0, 4.0]`` (was ``[1.0, 4.0]``). Discrete intervals are closed first, so ``[1, 3) + [1, 3)`` holds 2, 3 and 4. Arithmetic with an empty interval gives an empty interval
 
 
 0.9.1 (2020-12-31)
