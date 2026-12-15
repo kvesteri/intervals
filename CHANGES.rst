@@ -50,6 +50,11 @@ Unreleased
 - ``|`` and ``&`` with an empty interval no longer depend on where its bounds are: the union is the other interval and the intersection is empty. Before, ``IntInterval([1, 2]) | IntInterval.from_string('[5, 5)')`` raised ``IllegalArgumentError`` while ``IntInterval([1, 9]) | IntInterval.from_string('[5, 5)')`` worked
 - ``&`` and ``|`` take lists, tuples and single values on either side, like the other operators: ``IntInterval([1, 5]) & [2, 9]`` is ``[2, 5]`` and ``6 | IntInterval([1, 5])`` is ``[1, 6]``. Before, they raised ``AttributeError``. Operands that can't be made an interval raise ``TypeError``
 - Operands that can't be made an interval, such as ``None``, a string or a set for an ``IntInterval``, no longer raise ``AttributeError``. ``in`` gives ``False`` (``'a' in IntInterval.all()`` was ``True``), the operators raise ``TypeError``, and ``glb()``, ``lub()``, ``inf()`` and ``sup()`` raise ``TypeError`` with a message naming the operand's type
+- Added ``InvalidBoundError``, raised by every interval class for a bound it can't hold, such as ``IntInterval([1, 'x'])``, ``DateInterval([1, 2])`` or ``CharacterInterval([1, 2])``. Before, these raised ``ValueError``, ``TypeError``, ``IntervalError`` or ``decimal.InvalidOperation``, depending on the class. **Breaking:** ``InvalidBoundError`` subclasses only ``IntervalError``, so code that caught ``ValueError`` or ``TypeError`` for bad bounds should catch ``IntervalError`` or ``InvalidBoundError`` instead
+- ``FloatInterval`` and ``DecimalInterval`` reject NaN bounds with ``InvalidBoundError``; ``FloatInterval([nan, 2])`` was accepted and held nothing
+- ``DateInterval`` converts datetime bounds to their dates; it kept them, and they couldn't be compared with dates
+- ``IntInterval`` accepts any whole number, such as ``Fraction(3, 1)`` or a NumPy integer
+- ``[5, 1] in interval`` raises ``RangeBoundsError`` instead of a ``TypeError`` about ``NotImplemented``, and ``glb()``, ``lub()``, ``inf()`` and ``sup()`` raise it instead of returning ``NotImplemented``
 
 
 0.9.1 (2020-12-31)

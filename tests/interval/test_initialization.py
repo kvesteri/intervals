@@ -1,18 +1,24 @@
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, UTC
 from decimal import Decimal
+from fractions import Fraction
+from typing import Any
 
 import pytest
 from infinity import inf
 
 from intervals import (
+    AbstractInterval,
     CharacterInterval,
+    DateInterval,
+    DateTimeInterval,
     DecimalInterval,
     FloatInterval,
     IllegalArgumentError,
     Interval,
     IntervalError,
     IntInterval,
+    InvalidBoundError,
     RangeBoundsError,
 )
 
@@ -280,3 +286,85 @@ class TestStringFormat:
     def test_malformed_strings_raise(self, value: str) -> None:
         with pytest.raises(IntervalError, match='Unknown interval format'):
             IntInterval.from_string(value)
+
+
+class TestInvalidBounds:
+    # Bad bounds raised ValueError, TypeError, IntervalError or
+    # decimal.InvalidOperation, depending on the class and the bound.
+    @pytest.mark.parametrize(('interval_class', 'bounds'), (
+        (IntInterval, [1, 'x']),
+        (IntInterval, [1.5, 2]),
+        (IntInterval, [float('nan'), 2]),
+        (IntInterval, [date(2000, 1, 1), 2]),
+        (IntInterval, [object(), 2]),
+        (IntInterval, [b'1', 2]),
+        (IntInterval, [Fraction(3, 2), 2]),
+        (FloatInterval, [1, 'x']),
+        (FloatInterval, [date(2000, 1, 1), 2]),
+        (DecimalInterval, [1, 'x']),
+        (DecimalInterval, [object(), 2]),
+        (DateInterval, [1, 2]),
+        (DateInterval, ['2000-13-01', '2000-01-01']),
+        (DateTimeInterval, [1, 2]),
+        (CharacterInterval, [1, 2]),
+        (CharacterInterval, [b'a', 'c']),
+    ))
+    def test_raise_invalid_bound_error(
+        self,
+        interval_class: type[AbstractInterval[Any, Any]],
+        bounds: list[object],
+    ) -> None:
+        with pytest.raises(InvalidBoundError):
+            interval_class(bounds)
+
+    @pytest.mark.parametrize(('interval_class', 'bounds'), (
+        (FloatInterval, [float('nan'), 2]),
+        (FloatInterval, [1, float('nan')]),
+        (DecimalInterval, [Decimal('NaN'), 2]),
+        (DecimalInterval, [1, Decimal('sNaN')]),
+    ))
+    def test_nan_is_rejected(
+        self,
+        interval_class: type[AbstractInterval[Any, Any]],
+        bounds: list[object],
+    ) -> None:
+        # FloatInterval([nan, 2]) was accepted, and held nothing.
+        with pytest.raises(InvalidBoundError, match='NaN'):
+            interval_class(bounds)
+
+    def test_nan_string_is_rejected(self) -> None:
+        with pytest.raises(InvalidBoundError, match='NaN'):
+            FloatInterval.from_string('[nan, 2]')
+
+    def test_date_interval_converts_datetimes(self) -> None:
+        # The datetimes were kept, and couldn't be compared with dates.
+        interval = DateInterval([
+            datetime(2000, 1, 1, 12, tzinfo=UTC),
+            datetime(2000, 1, 3, 6, tzinfo=UTC),
+        ])
+        assert interval == DateInterval([date(2000, 1, 1), date(2000, 1, 3)])
+        assert type(interval.lower) is date
+        assert date(2000, 1, 2) in interval
+
+    def test_whole_fraction_is_accepted(self) -> None:
+        assert IntInterval([Fraction(3, 1), 5]) == IntInterval([3, 5])
+
+    def test_guessing_skips_classes_that_reject_bounds(self) -> None:
+        assert isinstance(Interval([1.5, 2]), FloatInterval)
+        assert isinstance(Interval([date(2000, 1, 1), inf]), DateInterval)
+        moment = datetime(2000, 1, 1, tzinfo=UTC)
+        assert isinstance(Interval([moment, inf]), DateTimeInterval)
+
+
+class TestMalformedListOperands:
+    def test_in_raises_the_bounds_error(self) -> None:
+        # [5, 1] in IntInterval([1, 5]) raised "NotImplemented should not
+        # be used in a boolean context".
+        with pytest.raises(RangeBoundsError):
+            _ = [5, 1] in IntInterval([1, 5])
+
+    @pytest.mark.parametrize('method', ('glb', 'lub', 'inf', 'sup'))
+    def test_methods_raise_the_bounds_error(self, method: str) -> None:
+        # They returned NotImplemented.
+        with pytest.raises(RangeBoundsError):
+            getattr(IntInterval([1, 5]), method)([5, 1])

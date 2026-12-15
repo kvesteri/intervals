@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone, UTC
 import pytest
 from infinity import inf
 
-from intervals import DateInterval, DateTimeInterval
+from intervals import DateInterval, DateTimeInterval, InvalidBoundError
 
 
 @pytest.mark.parametrize(('string', 'expected'), (
@@ -54,5 +54,7 @@ def test_str_round_trips(interval: DateInterval | DateTimeInterval) -> None:
 
 @pytest.mark.parametrize('string', ('[2000-13-01,]', '[(2000-01-01),]'))
 def test_invalid_date_string(string: str) -> None:
-    with pytest.raises(ValueError, match=r'month must be|Invalid isoformat'):
+    with pytest.raises(
+        InvalidBoundError, match=r'month must be|Invalid isoformat',
+    ):
         DateInterval.from_string(string)
