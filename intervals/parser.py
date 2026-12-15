@@ -109,7 +109,12 @@ class IntervalStringParser:
             IntervalError: If the string has too many hyphens.
 
         """
-        parts = [strip(part) for part in value.strip().split('-')]
+        value = value.strip()
+        if len(value) > 1 and value.endswith('-'):
+            # '3 -' and '-3 -' have no upper bound, as hyphenized writes
+            # intervals without one.
+            return [value[:-1].strip(), ''], True, True
+        parts = [strip(part) for part in value.split('-')]
         match parts:
             case [single]:
                 lower = upper = single
