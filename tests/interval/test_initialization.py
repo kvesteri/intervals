@@ -252,3 +252,31 @@ class TestTypeGuessing:
     def test_string_no_type_accepts(self) -> None:
         with pytest.raises(IntervalError, match='Could not initialize'):
             Interval.from_string('[b, a]')
+
+
+class TestStringFormat:
+    @pytest.mark.parametrize('value', (
+        ' [1, 5]',
+        '[1, 5] ',
+        '\t[1, 5]\n',
+        '[ 1 , 5 ]',
+    ))
+    def test_surrounding_whitespace_is_ignored(self, value: str) -> None:
+        # Leading whitespace used to make the lower bound open, and
+        # trailing whitespace the upper one.
+        assert IntInterval.from_string(value) == IntInterval([1, 5])
+
+    @pytest.mark.parametrize('value', (
+        '',
+        '   ',
+        ',',
+        '1, 5',
+        '[1, 5',
+        '1, 5]',
+        '{1, 5}',
+        '<1, 5>',
+        '[1, 2, 3]',
+    ))
+    def test_malformed_strings_raise(self, value: str) -> None:
+        with pytest.raises(IntervalError, match='Unknown interval format'):
+            IntInterval.from_string(value)
