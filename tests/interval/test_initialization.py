@@ -11,6 +11,7 @@ from intervals import (
     FloatInterval,
     IllegalArgumentError,
     Interval,
+    IntervalError,
     IntInterval,
     RangeBoundsError,
 )
@@ -216,3 +217,38 @@ class TestTypeGuessing:
         expected_type: type[object],
     ) -> None:
         assert Interval(number_range).type == expected_type
+
+    @pytest.mark.parametrize(
+        ('value', 'expected'),
+        (
+            ('[1, 5)', "IntInterval('[1, 5)')"),
+            ('[, 5]', "IntInterval('[, 5]')"),
+            ('-3 - -1', "IntInterval('[-3, -1]')"),
+            ('[1.5, 2]', "FloatInterval('[1.5, 2.0]')"),
+            ('[1, 2.5)', "FloatInterval('[1.0, 2.5)')"),
+            (
+                '[2000-01-01, 2000-02-01)',
+                "DateInterval('[2000-01-01, 2000-02-01)')",
+            ),
+            (
+                '[2000-01-01 08:00, 2000-01-02)',
+                (
+                    "DateTimeInterval('[2000-01-01 08:00:00, "
+                    "2000-01-02 00:00:00)')"
+                ),
+            ),
+            ('[a, c]', "CharacterInterval('[a, c]')"),
+            ('[1, b]', "CharacterInterval('[1, b]')"),
+        ),
+    )
+    def test_guesses_types_from_strings(
+        self,
+        value: str,
+        expected: str,
+    ) -> None:
+        # Every string used to give a CharacterInterval.
+        assert repr(Interval.from_string(value)) == expected
+
+    def test_string_no_type_accepts(self) -> None:
+        with pytest.raises(IntervalError, match='Could not initialize'):
+            Interval.from_string('[b, a]')

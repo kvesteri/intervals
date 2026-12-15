@@ -43,6 +43,7 @@ Unreleased
 - Fixed intervals with a step other than the default losing it. ``canonicalize()``, copies and ``==`` dropped it, so ``IntInterval([0, 10], step=2) == IntInterval([0, 11])`` was ``True`` and a stepped interval wasn't even equal to itself. Intervals with different steps are now unequal, hash with their step, and ``+``, ``-``, ``&``, ``|``, ``glb()`` and ``lub()`` keep the step both operands share
 - ``in`` now respects the step: ``5 in IntInterval([0, 10], step=2)`` is ``False``, and an interval is in a stepped one only if all its values are steps of it. As a result, a continuous interval such as ``FloatInterval([1.5, 2])`` is no longer in an ``IntInterval``, and a list such as ``[2, 4]`` means every integer from 2 to 4
 - **Breaking:** bounds that are not multiples of the step now round inward instead of to the nearest multiple, so an interval holds exactly the steps between the given bounds: ``IntInterval([1, 5], step=3)`` is ``[3, 3]`` (was ``[0, 6]``, which added 0 and 6), and ``IntInterval.open(1, 5, step=2)`` is ``[2, 4]`` (was ``(2, 6)``, which lost 2). A bound that moves becomes closed, and bounds with no step between them give an empty interval. Bounds that are multiples of the step are unchanged
+- Fixed ``Interval.from_string()`` always returning a ``CharacterInterval``. It now tries integers, floats, dates and datetimes before falling back to characters: ``Interval.from_string('[1, 5)')`` is ``IntInterval('[1, 5)')``
 
 
 0.9.1 (2020-12-31)

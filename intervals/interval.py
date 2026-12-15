@@ -1553,6 +1553,18 @@ class IntervalFactory:
         DateTimeInterval,
         DateInterval,
     ]
+    #: The classes from_string() tries, in order. Every bound in a string is
+    #: a string, which CharacterInterval always accepts, so it comes last;
+    #: dates come before datetimes, which also parse plain dates.
+    string_interval_classes: ClassVar[
+        list[type[AbstractInterval[Any, Any]]]
+    ] = [
+        IntInterval,
+        FloatInterval,
+        DateInterval,
+        DateTimeInterval,
+        CharacterInterval,
+    ]
 
     def __call__(
         self,
@@ -1594,18 +1606,29 @@ class IntervalFactory:
         """
         Create an interval from a string, guessing its type.
 
+            >>> Interval.from_string('[1, 5)')
+            IntInterval('[1, 5)')
+            >>> Interval.from_string('[1.5, 2]')
+            FloatInterval('[1.5, 2.0]')
+            >>> Interval.from_string('[2000-01-01, 2000-02-01)')
+            DateInterval('[2000-01-01, 2000-02-01)')
+            >>> Interval.from_string('[a, c]')
+            CharacterInterval('[a, c]')
+
         Returns:
-            An interval of the first class in ``interval_classes`` that
-            accepts the string.
+            An interval of the first class in ``string_interval_classes``
+            that accepts the string.
 
         Raises:
             IntervalError: If no interval class accepts it.
 
         """
-        for interval_class in cls.interval_classes:
+        for interval_class in cls.string_interval_classes:
             try:
                 return interval_class.from_string(value)
-            except (IntervalError, TypeError):
+            except (IntervalError, TypeError, ValueError):
+                # int('1.5'), float('a') and date.fromisoformat('1') raise
+                # ValueError; the next class may accept the string.
                 pass
         msg = 'Could not initialize interval.'
         raise IntervalError(msg)
