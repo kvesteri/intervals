@@ -1586,6 +1586,138 @@ class NumberInterval[T: Comparable, D](AbstractInterval[T, D]):
             return not value % self.step
         return super()._on_step(value)
 
+    def __neg__(self) -> Self:
+        """
+        Return the interval of the negated values.
+
+            >>> -IntInterval.from_string('[1, 5)')
+            IntInterval('(-5, -1]')
+
+        Returns:
+            An interval of the same class with the bounds negated and
+            swapped.
+
+        """
+        return self._scale(Decimal(-1), operator.mul)
+
+    def __mul__(self, other: object) -> Self:
+        """
+        Multiply every value of the interval by a number.
+
+            >>> FloatInterval.from_string('[1, 2)') * 3
+            FloatInterval('[3.0, 6.0)')
+            >>> IntInterval([1, 3]) * 2
+            IntInterval('[2, 6]')
+
+        A discrete interval's step is multiplied too, so the result holds
+        exactly the products: ``IntInterval([1, 3]) * 2`` holds 2, 4 and 6.
+        ``IntInterval`` is multiplied only by whole numbers.
+
+        Returns:
+            An interval of the same class, or ``NotImplemented`` if
+            ``other`` isn't a finite number the interval can hold.
+
+        """
+        factor = self._factor(other)
+        if factor is None:
+            return NotImplemented
+        if not factor and not self.empty:
+            zero = self.construct(0)
+            return self.__class__([zero, zero], step=self.step)
+        return self._scale(factor, operator.mul)
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, other: object) -> Self:
+        """
+        Divide every value of the interval by a number.
+
+            >>> FloatInterval.from_string('(1, 3]') / 2
+            FloatInterval('(0.5, 1.5]')
+
+        A discrete interval's step is divided too. ``IntInterval`` can't be
+        divided, since the result wouldn't be integers.
+
+        Returns:
+            An interval of the same class, or ``NotImplemented`` if
+            ``other`` isn't a finite number the interval can hold.
+
+        Raises:
+            ZeroDivisionError: If ``other`` is zero.
+
+        """
+        factor = self._factor(other)
+        if factor is None or issubclass(self.type, int):
+            return NotImplemented
+        if not factor:
+            msg = 'Division of an interval by zero.'
+            raise ZeroDivisionError(msg)
+        return self._scale(factor, operator.truediv)
+
+    def _factor(self, other: object) -> Decimal | None:
+        """
+        Return ``other`` as a Decimal factor, if it is a finite number.
+
+        Returns:
+            The factor, or ``None`` if ``other`` isn't a finite number of a
+            kind the interval holds, such as 2.5 for ``IntInterval``.
+
+        """
+        if isinstance(other, AbstractInterval) or is_infinite(other):
+            return None
+        if not isinstance(other, (numbers.Real, Decimal)):
+            return None
+        try:
+            factor = _to_decimal(self.coerce_value(other))
+        except (IntervalError, TypeError, ValueError, ArithmeticError):
+            return None
+        return None if factor.is_nan() else factor
+
+    def _scale(
+        self,
+        factor: Decimal,
+        operation: Callable[[Decimal, Decimal], Decimal],
+    ) -> Self:
+        """
+        Apply ``operation`` with a nonzero ``factor`` to every value.
+
+        The arithmetic is in Decimal, as step rounding is, so float bounds
+        and steps such as 0.1 * 3 give 0.3 rather than 0.30000000000000004.
+
+        Returns:
+            An interval of the same class, with the bounds swapped if
+            ``factor`` is negative.
+
+        """
+        if self.empty:
+            return self
+        negative = factor < 0
+
+        def scaled(value: T | Infinity) -> object:
+            if isinstance(value, Infinity):
+                return -value if negative else value
+            return self.construct(operation(_to_decimal(value), factor))
+
+        lower, upper = scaled(self.lower), scaled(self.upper)
+        step = None
+        if self.step:
+            step = self.construct(
+                abs(operation(_to_decimal(self.step), factor)),
+            )
+        if negative:
+            return self.__class__(
+                [upper, lower],
+                lower_inc=self.upper_inc,
+                upper_inc=self.lower_inc,
+                step=cast('D', step),
+            )
+        return self.__class__(
+            [lower, upper],
+            lower_inc=self.lower_inc,
+            upper_inc=self.upper_inc,
+            step=cast('D', step),
+        )
+
 
 class IntInterval(NumberInterval[int, int]):
     """An interval of integers."""

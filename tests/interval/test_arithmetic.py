@@ -1,9 +1,12 @@
 
+import operator
 from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
 
 import pytest
 
-from intervals import FloatInterval, IntInterval
+from intervals import DateInterval, DecimalInterval, FloatInterval, IntInterval
 
 
 class TestArithmeticOperators:
@@ -204,3 +207,75 @@ class TestArithmeticInclusiveness:
         assert (empty + IntInterval([1, 2])).empty
         assert (IntInterval([1, 2]) - empty).empty
         assert (3 - empty).empty
+
+
+class TestScaling:
+    @pytest.mark.parametrize(('expression', 'result'), (
+        (lambda: -IntInterval([1, 5]), '[-5, -1]'),
+        (lambda: -ints('[1, 5)'), '(-5, -1]'),
+        (lambda: -IntInterval.at_least(3), '(, -3]'),
+        (lambda: -floats('(1.5, 2]'), '[-2.0, -1.5)'),
+        (lambda: IntInterval([1, 3]) * 2, '[2, 6]'),
+        (lambda: 2 * IntInterval([1, 3]), '[2, 6]'),
+        (lambda: IntInterval([1, 3]) * -2, '[-6, -2]'),
+        (lambda: ints('[1, 3)') * -2, '(-6, -2]'),
+        (lambda: IntInterval([1, 3]) * 0, '[0, 0]'),
+        (lambda: IntInterval.at_least(1) * 3, '[3,)'),
+        (lambda: IntInterval([1, 3]) * 2.0, '[2, 6]'),
+        (lambda: floats('[1, 2)') * 0.1, '[0.1, 0.2)'),
+        (lambda: FloatInterval([0.1, 0.5], step=0.1) * 3, '[0.3, 1.5]'),
+        (lambda: DecimalInterval([1, 2]) * Decimal('0.1'), '[0.1, 0.2]'),
+        (lambda: floats('(1, 3]') / 2, '(0.5, 1.5]'),
+        (lambda: floats('(1, 3]') / -2, '[-1.5, -0.5)'),
+    ))
+    def test_result(
+        self,
+        expression: Callable[[], IntInterval | FloatInterval],
+        result: str,
+    ) -> None:
+        assert str(expression()) == result
+
+    @pytest.mark.parametrize(('interval', 'factor'), (
+        (IntInterval([1, 3]), 2),
+        (IntInterval([1, 3]), -2),
+        (IntInterval([0, 9], step=3), 2),
+        (ints('(1, 6]'), -3),
+    ))
+    def test_discrete_result_holds_exactly_the_products(
+        self,
+        interval: IntInterval,
+        factor: int,
+    ) -> None:
+        # The step is scaled too: [1, 3] * 2 holds 2, 4 and 6, not 3 or 5.
+        values = {v for v in range(-30, 31) if v in interval}
+        result = interval * factor
+        assert {v for v in range(-30, 31) if v in result} == {
+            v * factor for v in values
+        }
+
+    def test_empty_stays_empty(self) -> None:
+        assert (-ints('[5, 5)')).empty
+        assert (ints('[5, 5)') * 3).empty
+        assert (floats('[5, 5)') / 2).empty
+
+    @pytest.mark.parametrize('operation', (
+        lambda: IntInterval([1, 3]) * 2.5,
+        lambda: IntInterval([1, 3]) / 2,
+        lambda: IntInterval([1, 3]) * IntInterval([1, 3]),
+        lambda: FloatInterval([1, 2]) * float('inf'),
+        lambda: FloatInterval([1, 2]) * float('nan'),
+        lambda: FloatInterval([1, 2]) * 'a',
+        lambda: operator.neg(
+            DateInterval([date(2000, 1, 1), date(2000, 1, 2)]),
+        ),
+    ))
+    def test_unsupported_raise_type_error(
+        self,
+        operation: Callable[[], object],
+    ) -> None:
+        with pytest.raises(TypeError):
+            operation()
+
+    def test_division_by_zero(self) -> None:
+        with pytest.raises(ZeroDivisionError):
+            _ = FloatInterval([1, 3]) / 0
