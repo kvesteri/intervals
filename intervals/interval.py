@@ -380,26 +380,33 @@ class AbstractInterval[T: Comparable, D]:
         lower, upper, parsed_lower_inc, parsed_upper_inc = self.parser(
             bounds, lower_inc=lower_inc, upper_inc=upper_inc,
         )
-        object.__setattr__(self, '_lower', self._coerce_bound(lower, -inf))
-        object.__setattr__(self, '_upper', self._coerce_bound(upper, inf))
-        object.__setattr__(self, 'lower_inc', parsed_lower_inc)
-        object.__setattr__(self, 'upper_inc', parsed_upper_inc)
-
-        if self.lower > self.upper:
-            raise RangeBoundsError(
-                self.lower,
-                self.upper,
-            )
-        if (
-            self.lower == self.upper and
-            not self.lower_inc and
-            not self.upper_inc
-        ):
+        lower = self._coerce_bound(lower, -inf)
+        upper = self._coerce_bound(upper, inf)
+        if lower > upper:
+            raise RangeBoundsError(lower, upper)
+        if lower == upper and not parsed_lower_inc and not parsed_upper_inc:
             msg = (
                 'The bounds may be equal only if at least one of the bounds '
                 'is closed.'
             )
             raise IllegalArgumentError(msg)
+
+        # Round the bounds to the step inward, so that the interval holds
+        # exactly the steps between the given bounds.
+        rounded_lower = self._round_inward(lower, up=True)
+        rounded_upper = self._round_inward(upper, up=False)
+        if rounded_lower != lower:
+            # (1, ... with step 2 holds 2, so it becomes [2, ...
+            parsed_lower_inc = True
+        if rounded_upper != upper:
+            parsed_upper_inc = True
+        if rounded_lower > rounded_upper:
+            # No step lies between the bounds, as in [3, 3] with step 2.
+            rounded_upper, parsed_upper_inc = rounded_lower, False
+        object.__setattr__(self, '_lower', rounded_lower)
+        object.__setattr__(self, '_upper', rounded_upper)
+        object.__setattr__(self, 'lower_inc', parsed_lower_inc)
+        object.__setattr__(self, 'upper_inc', parsed_upper_inc)
 
     @classmethod
     def open(
@@ -594,7 +601,25 @@ class AbstractInterval[T: Comparable, D]:
             return unbounded
         # The coerce_* hooks return the bound type, or leave values they
         # can't convert as they are for the bound checks to reject.
-        return self.round_value_by_step(cast('T | Infinity', coerced))
+        return cast('T | Infinity', coerced)
+
+    def _round_inward(self, value: T | Infinity, *, up: bool) -> T | Infinity:
+        """
+        Round a bound to the step, up for a lower bound, down for an upper.
+
+        Returns:
+            The step nearest ``value`` on the inner side, or ``value`` if
+            the interval has no step or rounding leaves it as it is.
+
+        """
+        rounded = self.round_value_by_step(value)
+        if self.step and (rounded < value if up else rounded > value):
+            # round_value_by_step() rounds to the nearest step, which was on
+            # the outer side; the next step inward is the one wanted. It is
+            # rounded again so that float arithmetic leaves no error in it.
+            moved = (operator.add if up else operator.sub)(rounded, self.step)
+            rounded = self.round_value_by_step(moved)
+        return rounded
 
     @override
     def __setattr__(self, name: str, value: object) -> None:

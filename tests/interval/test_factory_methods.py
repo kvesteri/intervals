@@ -14,7 +14,7 @@ class TestFactoryMethods:
     def test_closed(self) -> None:
         interval = IntInterval.closed(10, 11, step=2)
         assert interval.lower == 10
-        assert interval.upper == 12
+        assert interval.upper == 10
         assert interval.is_closed
         assert interval.step == 2
 

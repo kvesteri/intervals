@@ -13,14 +13,42 @@ from intervals import (
 
 class TestStepWithIntegers:
     def test_integers_with_step(self) -> None:
-        interval = IntInterval([1, 2], step=3)
-        assert interval.lower == 0
-        assert interval.upper == 3
+        interval = IntInterval([1, 7], step=3)
+        assert interval.lower == 3
+        assert interval.upper == 6
 
     def test_step_rounding(self) -> None:
+        # Bounds round inward, to the steps between them: [1, 5] with step
+        # 3 holds only 3. Rounding to the nearest step gave [0, 6], which
+        # also holds 0 and 6.
         interval = IntInterval([1, 5], step=3)
-        assert interval.lower == 0
-        assert interval.upper == 6
+        assert str(interval) == '[3, 3]'
+
+    @pytest.mark.parametrize(('bounds', 'expected'), (
+        ('(1, 9)', '[2, 8]'),
+        ('(2, 8)', '(2, 8)'),
+        ('[1, 8)', '[2, 8)'),
+        ('(1, 3)', '[2, 2]'),
+        ('[,7]', '[, 6]'),
+        ('(1,)', '[2,)'),
+    ))
+    def test_open_bounds_round_inward(
+        self, bounds: str, expected: str,
+    ) -> None:
+        # A bound that moves becomes closed: (1, ... with step 2 holds 2.
+        interval = IntInterval.from_string(bounds, step=2)
+        assert str(interval) == expected
+
+    @pytest.mark.parametrize('bounds', ([3, 3], [1, 1], (1, 2)))
+    def test_no_step_between_the_bounds(self, bounds: object) -> None:
+        interval = IntInterval(bounds, step=2)
+        assert interval.empty
+
+    def test_off_step_values_are_not_added(self) -> None:
+        interval = IntInterval.open(1, 5, step=2)
+        assert (2 in interval, 4 in interval, 6 in interval) == (
+            True, True, False,
+        )
 
 
 class TestStepWithFloats:
@@ -34,23 +62,24 @@ class TestStepWithFloats:
 
     def test_step_rounding(self) -> None:
         interval = FloatInterval((0.2, 0.8), step=0.5)
-        assert interval.lower == 0
-        assert interval.upper == 1
+        assert str(interval) == '[0.5, 0.5]'
 
-    @pytest.mark.parametrize(('value', 'step', 'expected'), (
-        (0.34, 0.1, 0.3),
-        (-4.84, 0.1, -4.8),
-        (2.82, 0.3, 2.7),
+    @pytest.mark.parametrize(('value', 'step', 'lower', 'upper'), (
+        (0.34, 0.1, 0.4, 0.3),
+        (-4.84, 0.1, -4.8, -4.9),
+        (2.82, 0.3, 3.0, 2.7),
+        (0.7, 0.1, 0.7, 0.7),
     ))
-    def test_step_rounding_gives_the_nearest_float(
+    def test_step_rounding_gives_exact_floats(
         self,
         value: float,
         step: float,
-        expected: float,
+        lower: float,
+        upper: float,
     ) -> None:
         # Rounding in float arithmetic gave 0.30000000000000004 and the like.
-        interval = FloatInterval([value, value], step=step)
-        assert interval.lower == expected
+        assert FloatInterval([value, 10], step=step).lower == lower
+        assert FloatInterval([-10, value], step=step).upper == upper
 
     def test_rounding_to_zero_drops_the_sign(self) -> None:
         interval = FloatInterval([-0.3, 2], step=1.0)
@@ -74,8 +103,8 @@ class TestStepWithDecimals:
             (Decimal('0.2'), Decimal('0.8')),
             step=Decimal('0.5'),
         )
-        assert interval.lower == 0
-        assert interval.upper == 1
+        assert interval.lower == interval.upper == Decimal('0.5')
+        assert interval.is_closed
 
     @pytest.mark.parametrize(('bounds', 'step', 'expected'), (
         # On the step grid: unchanged. Regression test for #57, where 0.9
@@ -83,11 +112,11 @@ class TestStepWithDecimals:
         (('0.3', '0.9'), '0.3', ('0.3', '0.9')),
         (('0.1', '0.7'), '0.1', ('0.1', '0.7')),
         (('-0.9', '0.3'), '0.3', ('-0.9', '0.3')),
-        # Off the grid: the nearest multiple of step.
-        (('0.31', '0.89'), '0.3', ('0.3', '0.9')),
-        # Halves round away from zero.
-        (('0.25', '1.25'), '0.5', ('0.5', '1.5')),
-        (('-1.25', '-0.25'), '0.5', ('-1.5', '-0.5')),
+        # Off the grid: the multiples of step between the bounds.
+        (('0.31', '0.89'), '0.3', ('0.6', '0.6')),
+        (('0.25', '1.25'), '0.5', ('0.5', '1.0')),
+        (('-1.25', '-0.25'), '0.5', ('-1.0', '-0.5')),
+        (('-0.89', '0.89'), '0.3', ('-0.6', '0.6')),
     ))
     def test_step_rounding_is_exact(
         self,

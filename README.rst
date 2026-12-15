@@ -453,9 +453,10 @@ Using interval steps
 ^^^^^^^^^^^^^^^^^^^^
 
 You can assign given interval to use optional ``step`` argument. By default
-``IntInterval`` uses ``step=1``. When the interval encounters a value that is
-not a multiplier of the ``step`` argument it tries to round it to the nearest
-multiplier of the ``step``.
+``IntInterval`` uses ``step=1``. An interval with a step holds the multiples
+of the step between its bounds, so a bound that is not a multiple of the step
+is rounded inward, to the nearest multiple inside the interval. A bound that
+moves becomes closed.
 
 .. code-block:: python
 
@@ -465,7 +466,9 @@ multiplier of the ``step``.
     >>> interval.lower
     0
     >>> interval.upper
-    6
+    4
+    >>> IntInterval.open(1, 9, step=2)
+    IntInterval('[2, 8]')
 
 You can also use steps for ``FloatInterval`` and ``DecimalInterval`` classes.
 Same rounding rules apply here.
@@ -474,11 +477,11 @@ Same rounding rules apply here.
 
     >>> from intervals import FloatInterval
 
-    >>> interval = FloatInterval([0.2, 0.8], step=0.5)
+    >>> interval = FloatInterval([0.2, 1.8], step=0.5)
     >>> interval.lower
-    0.0
+    0.5
     >>> interval.upper
-    1.0
+    1.5
 
 
 Arithmetics
