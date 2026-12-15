@@ -55,6 +55,7 @@ Unreleased
 - ``DateInterval`` converts datetime bounds to their dates; it kept them, and they couldn't be compared with dates
 - ``IntInterval`` accepts any whole number, such as ``Fraction(3, 1)`` or a NumPy integer
 - ``[5, 1] in interval`` raises ``RangeBoundsError`` instead of a ``TypeError`` about ``NotImplemented``, and ``glb()``, ``lub()``, ``inf()`` and ``sup()`` raise it instead of returning ``NotImplemented``
+- **Breaking:** ``==`` compares intervals only. A value, list or tuple is never equal to an interval, so ``IntInterval([2, 2]) == 2`` and ``IntInterval([1, 3]) == (0, 4)`` are now ``False``. Before, they were ``True`` but hashed differently, so sets and dicts treated equal objects as different. Use ``2 in interval``, or compare with ``IntInterval(2)``
 
 
 0.9.1 (2020-12-31)
