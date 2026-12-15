@@ -136,11 +136,11 @@ class TestUnboundedArithmetic:
     # infinity 1.5 gave `3 - inf == inf`, so subtracting with an unbounded
     # interval raised RangeBoundsError or TypeError; 2.0 fixes the sign.
     @pytest.mark.parametrize(('expression', 'result'), (
-        (lambda: 1 - IntInterval.at_least(1), '[, 0]'),
-        (lambda: 1 - IntInterval.at_most(5), '[-4,]'),
-        (lambda: IntInterval([1, 5]) - IntInterval.at_least(3), '[, 2]'),
-        (lambda: IntInterval([1, 5]) - IntInterval.all(), '[,]'),
-        (lambda: 2.5 - FloatInterval.greater_than(1.0), '[, 1.5]'),
+        (lambda: 1 - IntInterval.at_least(1), '(, 0]'),
+        (lambda: 1 - IntInterval.at_most(5), '[-4,)'),
+        (lambda: IntInterval([1, 5]) - IntInterval.at_least(3), '(, 2]'),
+        (lambda: IntInterval([1, 5]) - IntInterval.all(), '(,)'),
+        (lambda: 2.5 - FloatInterval.greater_than(1.0), '(, 1.5)'),
     ))
     def test_subtract_unbounded(
         self,
@@ -152,3 +152,55 @@ class TestUnboundedArithmetic:
     def test_arithmetic_with_string_raises_type_error(self) -> None:
         with pytest.raises(TypeError):
             IntInterval.all() - 'a'
+
+
+def floats(value: str) -> FloatInterval:
+    return FloatInterval.from_string(value)
+
+
+def ints(value: str) -> IntInterval:
+    return IntInterval.from_string(value)
+
+
+class TestArithmeticInclusiveness:
+    # Bounds of a sum or difference used to be closed, or took the flag of
+    # whichever interval was "less".
+    @pytest.mark.parametrize(('expression', 'result'), (
+        (lambda: floats('(1, 3]') + floats('[0, 1]'), '(1.0, 4.0]'),
+        (lambda: floats('[1, 3)') + floats('[0, 1]'), '[1.0, 4.0)'),
+        (lambda: floats('(1, 5)') + 1, '(2.0, 6.0)'),
+        (lambda: 1 + floats('(1, 5)'), '(2.0, 6.0)'),
+        (lambda: floats('(1, 5)') - 1, '(0.0, 4.0)'),
+        (lambda: floats('[1, 5)') - floats('[0, 1]'), '[0.0, 5.0)'),
+        (lambda: 1 - floats('(1, 5]'), '[-4.0, 0.0)'),
+        (lambda: floats('[1, 5)') - floats('(0, 1]'), '[0.0, 5.0)'),
+    ))
+    def test_continuous(
+        self,
+        expression: Callable[[], FloatInterval],
+        result: str,
+    ) -> None:
+        assert str(expression()) == result
+
+    @pytest.mark.parametrize(('expression', 'values'), (
+        # [1, 3) holds 1 and 2, so the sum holds 2, 3 and 4.
+        (lambda: ints('[1, 3)') + ints('[1, 3)'), {2, 3, 4}),
+        (lambda: ints('(1, 3]') + ints('[0, 1]'), {2, 3, 4}),
+        (lambda: ints('(1, 5)') - 1, {1, 2, 3}),
+        (lambda: 10 - ints('(1, 5)'), {6, 7, 8}),
+    ))
+    def test_discrete(
+        self,
+        expression: Callable[[], IntInterval],
+        values: set[int],
+    ) -> None:
+        result = expression()
+        assert {value for value in range(-20, 20) if value in result} == (
+            values
+        )
+
+    def test_empty_operand_gives_empty_result(self) -> None:
+        empty = ints('[5, 5)')
+        assert (empty + IntInterval([1, 2])).empty
+        assert (IntInterval([1, 2]) - empty).empty
+        assert (3 - empty).empty
