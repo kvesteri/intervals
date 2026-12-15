@@ -37,6 +37,7 @@ Unreleased
 - Made ``value in interval`` about 25 times faster when ``value`` is of the interval's bound type, by comparing it with the bounds instead of building an interval from it (#32)
 - Fixed ``'c' in CharacterInterval(['b', 'm'])`` raising ``TypeError``
 - ``canonicalize()`` accepts ``lower_inc`` and ``upper_inc`` positionally again, as released SQLAlchemy-Utils passes them, but this is deprecated and warns; pass them as keyword arguments
+- Moved packaging metadata from ``setup.py`` to ``pyproject.toml``; the package metadata now gives the license as the SPDX expression ``BSD-3-Clause``
 
 
 0.9.1 (2020-12-31)

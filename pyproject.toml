@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "intervals"
+dynamic = ["version"]
+description = "Python tools for handling intervals (ranges of comparable objects)."
+readme = {text = """
+intervals
+---------
+
+Python tools for handling intervals (ranges of comparable objects).
+""", content-type = "text/x-rst"}
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{name = "Konsta Vesterinen", email = "konsta@fastmonkeys.com"}]
+requires-python = ">=3.12"
+dependencies = ["infinity>=0.1.3"]
+classifiers = [
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: PyPy",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=2.2.3",
+    "Pygments>=1.2",
+    "ruff==0.17.7",
+    "mypy>=0.790; platform_python_implementation == 'CPython'",
+]
+
+[project.urls]
+Homepage = "https://github.com/kvesteri/intervals"
+Changelog = "https://github.com/kvesteri/intervals/blob/master/CHANGES.rst"
+
+[tool.setuptools]
+packages = ["intervals"]
+
+[tool.setuptools.package-data]
+intervals = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = {attr = "intervals.__version__"}
