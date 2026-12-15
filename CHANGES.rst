@@ -40,6 +40,8 @@ Unreleased
 - Moved packaging metadata from ``setup.py`` to ``pyproject.toml``; the package metadata now gives the license as the SPDX expression ``BSD-3-Clause``
 - **Breaking:** intervals are now immutable. Assigning to ``lower``, ``upper``, ``lower_inc``, ``upper_inc``, ``step`` or any other attribute raises ``AttributeError``, and ``copy_args()`` is removed; use the new ``replace()`` method to get a changed copy. Changing an interval that was in a set or a dict key used to silently change its hash
 - Require infinity 2.0 or newer. Its fixes make subtraction with unbounded intervals work: ``1 - IntInterval.at_least(1)`` is now ``[, 0]``, where it used to raise ``TypeError``. Arithmetic between an unbounded interval and a non-number, such as a string, now raises ``TypeError``. intervals now uses infinity's own type hints instead of a bundled stub
+- Fixed intervals with a step other than the default losing it. ``canonicalize()``, copies and ``==`` dropped it, so ``IntInterval([0, 10], step=2) == IntInterval([0, 11])`` was ``True`` and a stepped interval wasn't even equal to itself. Intervals with different steps are now unequal, hash with their step, and ``+``, ``-``, ``&``, ``|``, ``glb()`` and ``lub()`` keep the step both operands share
+- ``in`` now respects the step: ``5 in IntInterval([0, 10], step=2)`` is ``False``, and an interval is in a stepped one only if all its values are steps of it. As a result, a continuous interval such as ``FloatInterval([1.5, 2])`` is no longer in an ``IntInterval``, and a list such as ``[2, 4]`` means every integer from 2 to 4
 
 
 0.9.1 (2020-12-31)
