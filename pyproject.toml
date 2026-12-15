@@ -16,7 +16,7 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{name = "Konsta Vesterinen", email = "konsta@fastmonkeys.com"}]
 requires-python = ">=3.12"
-dependencies = ["infinity>=0.1.3"]
+dependencies = ["infinity>=2.0"]
 classifiers = [
     "Environment :: Web Environment",
     "Intended Audience :: Developers",

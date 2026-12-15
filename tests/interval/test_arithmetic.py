@@ -1,4 +1,6 @@
 
+from collections.abc import Callable
+
 import pytest
 
 from intervals import FloatInterval, IntInterval
@@ -128,3 +130,25 @@ class TestArithmeticFunctions:
         result: list[int],
     ) -> None:
         assert first.sup(second) == IntInterval(result)
+
+
+class TestUnboundedArithmetic:
+    # infinity 1.5 gave `3 - inf == inf`, so subtracting with an unbounded
+    # interval raised RangeBoundsError or TypeError; 2.0 fixes the sign.
+    @pytest.mark.parametrize(('expression', 'result'), (
+        (lambda: 1 - IntInterval.at_least(1), '[, 0]'),
+        (lambda: 1 - IntInterval.at_most(5), '[-4,]'),
+        (lambda: IntInterval([1, 5]) - IntInterval.at_least(3), '[, 2]'),
+        (lambda: IntInterval([1, 5]) - IntInterval.all(), '[,]'),
+        (lambda: 2.5 - FloatInterval.greater_than(1.0), '[, 1.5]'),
+    ))
+    def test_subtract_unbounded(
+        self,
+        expression: Callable[[], IntInterval | FloatInterval],
+        result: str,
+    ) -> None:
+        assert str(expression()) == result
+
+    def test_arithmetic_with_string_raises_type_error(self) -> None:
+        with pytest.raises(TypeError):
+            IntInterval.all() - 'a'

@@ -39,6 +39,7 @@ Unreleased
 - ``canonicalize()`` accepts ``lower_inc`` and ``upper_inc`` positionally again, as released SQLAlchemy-Utils passes them, but this is deprecated and warns; pass them as keyword arguments
 - Moved packaging metadata from ``setup.py`` to ``pyproject.toml``; the package metadata now gives the license as the SPDX expression ``BSD-3-Clause``
 - **Breaking:** intervals are now immutable. Assigning to ``lower``, ``upper``, ``lower_inc``, ``upper_inc``, ``step`` or any other attribute raises ``AttributeError``, and ``copy_args()`` is removed; use the new ``replace()`` method to get a changed copy. Changing an interval that was in a set or a dict key used to silently change its hash
+- Require infinity 2.0 or newer. Its fixes make subtraction with unbounded intervals work: ``1 - IntInterval.at_least(1)`` is now ``[, 0]``, where it used to raise ``TypeError``. Arithmetic between an unbounded interval and a non-number, such as a string, now raises ``TypeError``. intervals now uses infinity's own type hints instead of a bundled stub
 
 
 0.9.1 (2020-12-31)
