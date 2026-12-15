@@ -229,16 +229,19 @@ class TestBinaryOperators:
         # here, but both are empty, and empty intervals combine with any.
         ('(1, 3)', '(3, 5)'),
     ))
-    def test_and_operator_with_illegal_arguments(
+    def test_and_operator_of_disjoint_intervals_is_empty(
         self,
         interval1: str,
         interval2: str,
     ) -> None:
-        with pytest.raises(IllegalArgumentError):
-            (
-                IntInterval.from_string(interval1) &
-                IntInterval.from_string(interval2)
+        # This raised IllegalArgumentError, as | still does.
+        for first, second in ((interval1, interval2), (interval2, interval1)):
+            result = (
+                IntInterval.from_string(first) &
+                IntInterval.from_string(second)
             )
+            assert result.empty
+            assert type(result) is IntInterval
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
         ('[2, 2]', '[5, 7)'),
@@ -440,9 +443,8 @@ class TestSetOperationsCoerceOperands:
         with pytest.raises(TypeError):
             _ = IntInterval([1, 5]) | operand
 
-    def test_disconnected_lists_still_raise(self) -> None:
-        with pytest.raises(IllegalArgumentError):
-            _ = IntInterval([1, 5]) & [7, 9]
+    def test_disconnected_lists(self) -> None:
+        assert (IntInterval([1, 5]) & [7, 9]).empty
         with pytest.raises(IllegalArgumentError):
             _ = [7, 9] | IntInterval([1, 5])
 
@@ -550,3 +552,30 @@ class TestEqualityWithNonIntervals:
     ) -> None:
         assert first == second
         assert hash(first) == hash(second)
+
+
+class TestDisjointIntersection:
+    @pytest.mark.parametrize(('first', 'second'), (
+        (IntInterval([1, 3]), IntInterval([7, 9])),
+        (IntInterval.at_most(3), IntInterval.at_least(7)),
+        (FloatInterval([1, 3]), FloatInterval([3.5, 9])),
+        (FloatInterval.less_than(3), FloatInterval.at_least(5)),
+        (IntInterval([0, 10], step=5), IntInterval([15, 20], step=5)),
+        (
+            DateInterval([date(2000, 1, 1), date(2000, 1, 5)]),
+            DateInterval([date(2000, 2, 1), date(2000, 2, 5)]),
+        ),
+    ))
+    def test_is_empty(
+        self,
+        first: IntInterval | FloatInterval | DateInterval,
+        second: IntInterval | FloatInterval | DateInterval,
+    ) -> None:
+        for result in (first & second, second & first):
+            assert result.empty
+            assert type(result) is type(first)
+            assert result.step == first.step
+
+    def test_empty_result_sits_at_the_gap(self) -> None:
+        assert str(IntInterval([1, 3]) & IntInterval([7, 9])) == '[3, 3)'
+        assert str(IntInterval([7, 9]) & IntInterval([1, 3])) == '[3, 3)'

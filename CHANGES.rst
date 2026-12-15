@@ -57,6 +57,7 @@ Unreleased
 - **Breaking:** ``==`` compares intervals only. A value, list or tuple is never equal to an interval, so ``IntInterval([2, 2]) == 2`` and ``IntInterval([1, 3]) == (0, 4)`` are now ``False``. Before, they were ``True`` but hashed differently, so sets and dicts treated equal objects as different. Use ``2 in interval``, or compare with ``IntInterval(2)``
 - **Breaking:** removed ``CharacterInterval``. Strings are ordered alphabetically, so it held every string between its bounds, such as ``'bzzz'`` in ``['a', 'c']``, which was rarely what was wanted. ``Interval()`` and ``Interval.from_string()`` now raise ``IntervalError`` for bounds that aren't numbers, dates or datetimes, such as ``Interval(['a', 'c'])``
 - Added iteration and ``len()`` for discrete, bounded intervals: ``list(IntInterval.from_string('(1, 5]'))`` is ``[2, 3, 4, 5]`` and ``len()`` of it is 4. Float steps don't add up errors. Intervals without a step or without a bound raise ``TypeError``
+- **Breaking:** ``&`` of intervals with no values in common returns an empty interval instead of raising ``IllegalArgumentError``, whether they touch or lie apart: ``IntInterval([1, 3]) & IntInterval([7, 9])`` is ``IntInterval('[3, 3)')``. ``|`` still raises for intervals that aren't connected, since their union isn't an interval
 
 
 0.9.1 (2020-12-31)
