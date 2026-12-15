@@ -18,8 +18,11 @@ class TestComparisonOperators:
     @pytest.mark.parametrize(('comparison', 'result'), (
         (IntInterval([1, 3]) == IntInterval([1, 3]), True),
         (IntInterval([1, 3]) == IntInterval([1, 4]), False),
-        (IntInterval([inf, inf]) == inf, True),
-        (IntInterval([3, 3]) == 3, True),
+        # Only intervals are compared (#12 of the review): a value never
+        # equals an interval.
+        (IntInterval([inf, inf]) == inf, False),
+        (IntInterval([3, 3]) == 3, False),
+        (IntInterval([3, 3]) == IntInterval(3), True),
         (IntInterval([3, 3]) == 5, False),
         (IntInterval([3, 3]) == 'something', False),
         (
@@ -41,8 +44,9 @@ class TestComparisonOperators:
     @pytest.mark.parametrize(('comparison', 'result'), (
         (IntInterval([1, 3]) != IntInterval([1, 3]), False),
         (IntInterval([1, 3]) != IntInterval([1, 4]), True),
-        (IntInterval([inf, inf]) != inf, False),
-        (IntInterval([3, 3]) != 3, False),
+        (IntInterval([inf, inf]) != inf, True),
+        (IntInterval([3, 3]) != 3, True),
+        (IntInterval([3, 3]) != IntInterval(3), False),
         (IntInterval([3, 3]) != 5, True),
         (IntInterval([3, 3]) != 'something', True),
         (operator.ne(IntInterval.from_string('(,)'), None), True),
@@ -111,8 +115,8 @@ class TestComparisonOperators:
     def test_integer_comparison(self) -> None:
         assert IntInterval([2, 2]) <= 3
         assert IntInterval([1, 3]) >= 0
-        assert IntInterval([2, 2]) == 2
-        assert IntInterval([2, 2]) != 3
+        assert IntInterval([2, 2]) == IntInterval(2)
+        assert IntInterval([2, 2]) != IntInterval(3)
 
     @pytest.mark.parametrize('value', (
         IntInterval([0, 2]),
@@ -509,3 +513,46 @@ class TestNonIntervalOperands:
     def test_equality_is_false(self, operand: object) -> None:
         assert (IntInterval([1, 5]) == operand) is False
         assert (IntInterval([1, 5]) != operand) is True
+
+
+class TestEqualityWithNonIntervals:
+    # IntInterval([2, 2]) equalled 2 and the tuple (1, 3), and
+    # IntInterval([1, 3]) equalled (0, 4), but their hashes differed, so
+    # sets and dicts treated equal objects as different.
+    @pytest.mark.parametrize(('interval', 'other'), (
+        (IntInterval([2, 2]), 2),
+        (IntInterval((1, 3)), 2),
+        (IntInterval([2, 2]), (1, 3)),
+        (IntInterval([1, 3]), (0, 4)),
+        (IntInterval([1, 3]), [1, 3]),
+        (FloatInterval([2, 2]), 2.0),
+        (IntInterval.all(), inf),
+    ))
+    def test_not_equal(
+        self,
+        interval: IntInterval | FloatInterval,
+        other: object,
+    ) -> None:
+        assert (interval == other) is False
+        assert (other == interval) is False
+        assert (interval != other) is True
+
+    def test_sets_and_dicts(self) -> None:
+        intervals = {IntInterval([2, 2]), IntInterval([5, 6])}
+        assert 2 not in intervals
+        assert IntInterval(2) in intervals
+        assert len({IntInterval([2, 2]), 2}) == 2
+
+    @pytest.mark.parametrize(('first', 'second'), (
+        (IntInterval([1, 4]), IntInterval.from_string('[1, 5)')),
+        (IntInterval((1, 3)), IntInterval([2, 2])),
+        (IntInterval.from_string('[5, 5)'), IntInterval((2, 3))),
+        (FloatInterval([1, 2]), FloatInterval([1.0, 2.0])),
+    ))
+    def test_equal_intervals_hash_equally(
+        self,
+        first: IntInterval | FloatInterval,
+        second: IntInterval | FloatInterval,
+    ) -> None:
+        assert first == second
+        assert hash(first) == hash(second)

@@ -895,34 +895,37 @@ class AbstractInterval[T: Comparable, D]:
         )
 
     @override
-    @coerce_interval
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: object) -> bool:
         """
-        Return whether ``other`` denotes the same interval.
+        Return whether ``other`` is an interval holding the same values.
 
-        Intervals are equal if they hold the same values, so all empty
-        intervals of a type are equal, whatever their bounds:
+        All empty intervals of a type are equal, whatever their bounds:
 
             >>> IntInterval.from_string('[5, 5)') == IntInterval((2, 3))
             True
 
+        Only intervals are compared. A value, list or tuple is never equal
+        to an interval, even one built from it; use ``in`` for a value:
+
+            >>> IntInterval([3, 3]) == 3, 3 in IntInterval([3, 3])
+            (False, True)
+
         Returns:
             ``True`` if the intervals hold the same values, and
-            ``NotImplemented`` if ``other`` can't be made an interval.
+            ``NotImplemented`` if ``other`` isn't an interval.
 
         """
-        # coerce_interval has turned other into an interval if it could;
-        # anything else fails on the attribute access below.
-        try:
-            if self.empty or other.empty:
-                return self.empty and other.empty and self.type == other.type
-            # Only discrete intervals can be canonicalized. A discrete and a
-            # continuous interval differ in type, so equals() rejects them.
-            if self.discrete and other.discrete:
-                return canonicalize(self).equals(canonicalize(other))
-            return self.equals(other)
-        except AttributeError:
+        # Equal objects must hash equally. IntInterval([2, 2]) equalled both
+        # 2 and the tuple (1, 3), and no hash can match both of theirs.
+        if not isinstance(other, AbstractInterval):
             return NotImplemented
+        if self.empty or other.empty:
+            return self.empty and other.empty and self.type == other.type
+        # Only discrete intervals can be canonicalized. A discrete and a
+        # continuous interval differ in type, so equals() rejects them.
+        if self.discrete and other.discrete:
+            return canonicalize(self).equals(canonicalize(other))
+        return self.equals(other)
 
     @override
     def __hash__(self) -> int:
