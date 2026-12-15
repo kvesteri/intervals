@@ -36,6 +36,7 @@ Unreleased
 - ``DateInterval.from_string()`` and ``DateTimeInterval.from_string()`` now parse ISO 8601 bounds, such as ``'[2000-01-01, 2000-02-01)'``; before they always raised ``TypeError`` (#45)
 - Made ``value in interval`` about 25 times faster when ``value`` is of the interval's bound type, by comparing it with the bounds instead of building an interval from it (#32)
 - Fixed ``'c' in CharacterInterval(['b', 'm'])`` raising ``TypeError``
+- ``canonicalize()`` accepts ``lower_inc`` and ``upper_inc`` positionally again, as released SQLAlchemy-Utils passes them, but this is deprecated and warns; pass them as keyword arguments
 
 
 0.9.1 (2020-12-31)
