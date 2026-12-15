@@ -1811,6 +1811,139 @@ class IntervalFactory:
         msg = 'Could not initialize interval.'
         raise IntervalError(msg)
 
+    def open(
+        self,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """
+        Create an interval that excludes both bounds, guessing its type.
+
+        ``Interval`` has the same shortcuts as the interval classes, except
+        ``all()``, which has no bound to guess a type from:
+
+            >>> Interval.open(1, 5)
+            IntInterval('(1, 5)')
+            >>> Interval.closed_open(1.5, 2)
+            FloatInterval('[1.5, 2.0)')
+            >>> Interval.at_least(date(2000, 1, 1))
+            DateInterval('[2000-01-01,)')
+
+        Returns:
+            An interval of the first class in ``interval_classes`` that
+            accepts the bounds.
+
+        """
+        return self(
+            [lower_bound, upper_bound],
+            lower_inc=False,
+            upper_inc=False,
+            step=step,
+        )
+
+    def closed(
+        self,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval that includes both bounds."""
+        return self(
+            [lower_bound, upper_bound],
+            lower_inc=True,
+            upper_inc=True,
+            step=step,
+        )
+
+    def open_closed(
+        self,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval that holds its upper bound but not its lower."""
+        return self(
+            [lower_bound, upper_bound],
+            lower_inc=False,
+            upper_inc=True,
+            step=step,
+        )
+
+    def closed_open(
+        self,
+        lower_bound: object,
+        upper_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval that holds its lower bound but not its upper."""
+        return self(
+            [lower_bound, upper_bound],
+            lower_inc=True,
+            upper_inc=False,
+            step=step,
+        )
+
+    def greater_than(
+        self,
+        lower_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval of the values above ``lower_bound``."""
+        return self(
+            [lower_bound, inf],
+            lower_inc=False,
+            upper_inc=False,
+            step=step,
+        )
+
+    def at_least(
+        self,
+        lower_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval of the values from ``lower_bound`` up."""
+        return self(
+            [lower_bound, inf],
+            lower_inc=True,
+            upper_inc=False,
+            step=step,
+        )
+
+    def less_than(
+        self,
+        upper_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval of the values below ``upper_bound``."""
+        return self(
+            [-inf, upper_bound],
+            lower_inc=False,
+            upper_inc=False,
+            step=step,
+        )
+
+    def at_most(
+        self,
+        upper_bound: object,
+        *,
+        step: object = None,
+    ) -> AbstractInterval[Any, Any]:
+        """Create an interval of the values up to ``upper_bound``."""
+        return self(
+            [-inf, upper_bound],
+            lower_inc=False,
+            upper_inc=True,
+            step=step,
+        )
+
     @classmethod
     def from_string(cls, value: str) -> AbstractInterval[Any, Any]:
         """

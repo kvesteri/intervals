@@ -56,6 +56,7 @@ Unreleased
 - ``[5, 1] in interval`` raises ``RangeBoundsError`` instead of a ``TypeError`` about ``NotImplemented``, and ``glb()``, ``lub()``, ``inf()`` and ``sup()`` raise it instead of returning ``NotImplemented``
 - **Breaking:** ``==`` compares intervals only. A value, list or tuple is never equal to an interval, so ``IntInterval([2, 2]) == 2`` and ``IntInterval([1, 3]) == (0, 4)`` are now ``False``. Before, they were ``True`` but hashed differently, so sets and dicts treated equal objects as different. Use ``2 in interval``, or compare with ``IntInterval(2)``
 - **Breaking:** removed ``CharacterInterval``. Strings are ordered alphabetically, so it held every string between its bounds, such as ``'bzzz'`` in ``['a', 'c']``, which was rarely what was wanted. ``Interval()`` and ``Interval.from_string()`` now raise ``IntervalError`` for bounds that aren't numbers, dates or datetimes, such as ``Interval(['a', 'c'])``
+- Added the ``open()``, ``closed()``, ``open_closed()``, ``closed_open()``, ``greater_than()``, ``at_least()``, ``less_than()`` and ``at_most()`` shortcuts to ``Interval``, which guess the interval type as ``Interval()`` does: ``Interval.open(1, 5)`` is ``IntInterval('(1, 5)')``
 
 
 0.9.1 (2020-12-31)

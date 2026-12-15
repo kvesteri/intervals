@@ -51,6 +51,17 @@ When both endpoints exist, the upper endpoint may not be less than the lower. Th
     >>> interval.upper
     inf
 
+``Interval`` has the same shortcuts, except ``all()``, and guesses the
+interval type from the bounds:
+
+.. code-block:: python
+
+    >>> from intervals import Interval
+    >>> Interval.open_closed(1, 5)
+    IntInterval('(1, 5]')
+    >>> Interval.at_least(1.5)
+    FloatInterval('[1.5,)')
+
 
 The first argument of class constructor should define the bounds of the interval.
 

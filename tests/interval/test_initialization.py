@@ -333,3 +333,40 @@ class TestMalformedListOperands:
         # They returned NotImplemented.
         with pytest.raises(RangeBoundsError):
             getattr(IntInterval([1, 5]), method)([5, 1])
+
+
+class TestFactoryShortcuts:
+    @pytest.mark.parametrize(('interval', 'expected'), (
+        (Interval.open(1, 5), IntInterval.open(1, 5)),
+        (Interval.closed(1, 5), IntInterval.closed(1, 5)),
+        (Interval.open_closed(1, 5), IntInterval.open_closed(1, 5)),
+        (Interval.closed_open(1.5, 2), FloatInterval.closed_open(1.5, 2)),
+        (Interval.greater_than(3), IntInterval.greater_than(3)),
+        (Interval.at_least(2.0), FloatInterval.at_least(2.0)),
+        (
+            Interval.at_least(date(2000, 1, 1)),
+            DateInterval.at_least(date(2000, 1, 1)),
+        ),
+        (
+            Interval.less_than(datetime(2000, 1, 1, tzinfo=UTC)),
+            DateTimeInterval.less_than(datetime(2000, 1, 1, tzinfo=UTC)),
+        ),
+        (Interval.at_most(3), IntInterval.at_most(3)),
+        (Interval.closed(1, 10, step=3), IntInterval.closed(1, 10, step=3)),
+    ))
+    def test_same_as_the_class_shortcut(
+        self,
+        interval: AbstractInterval[Any, Any],
+        expected: AbstractInterval[Any, Any],
+    ) -> None:
+        assert type(interval) is type(expected)
+        assert interval == expected
+        assert str(interval) == str(expected)
+
+    @pytest.mark.parametrize('bounds', (('a', 'b'), (5, 1)))
+    def test_bounds_no_class_accepts_raise(
+        self,
+        bounds: tuple[object, object],
+    ) -> None:
+        with pytest.raises(IntervalError):
+            Interval.open(*bounds)
