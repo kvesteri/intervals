@@ -1,4 +1,5 @@
 import operator
+from collections.abc import Callable
 from datetime import date
 
 import pytest
@@ -403,3 +404,46 @@ class TestSetOperationsWithEmpty:
         empty = FloatInterval.from_string('(1.5, 1.5]')
         assert (FloatInterval([7, 8]) | empty) == FloatInterval([7, 8])
         assert (FloatInterval([7, 8]) & empty).empty
+
+
+class TestSetOperationsCoerceOperands:
+    # & and | raised AttributeError for anything but an interval, while
+    # +, -, == and the comparisons took lists, tuples and numbers.
+    @pytest.mark.parametrize(('expression', 'result'), (
+        (lambda: IntInterval([1, 5]) & [2, 9], IntInterval([2, 5])),
+        (lambda: [2, 9] & IntInterval([1, 5]), IntInterval([2, 5])),
+        (
+            lambda: IntInterval([1, 5]) & (2, 9),
+            IntInterval.from_string('(2, 5]'),
+        ),
+        (lambda: IntInterval([1, 5]) & 3, IntInterval([3, 3])),
+        (lambda: 3 & IntInterval([1, 5]), IntInterval([3, 3])),
+        (lambda: IntInterval([1, 5]) | [4, 9], IntInterval([1, 9])),
+        (
+            lambda: (4, 9) | IntInterval([1, 5]),
+            IntInterval.from_string('[1, 9)'),
+        ),
+        (lambda: IntInterval([1, 5]) | 6, IntInterval([1, 6])),
+        (lambda: 6 | IntInterval([1, 5]), IntInterval([1, 6])),
+        (lambda: FloatInterval([1, 5]) | [2.5, 9], FloatInterval([1, 9])),
+        (lambda: IntInterval([1, 5]) & [None, 3], IntInterval([1, 3])),
+    ))
+    def test_coerced(
+        self,
+        expression: Callable[[], IntInterval | FloatInterval],
+        result: IntInterval | FloatInterval,
+    ) -> None:
+        assert expression() == result
+
+    @pytest.mark.parametrize('operand', ('a', None, object(), {1}))
+    def test_other_operands_raise_type_error(self, operand: object) -> None:
+        with pytest.raises(TypeError):
+            _ = IntInterval([1, 5]) & operand
+        with pytest.raises(TypeError):
+            _ = IntInterval([1, 5]) | operand
+
+    def test_disconnected_lists_still_raise(self) -> None:
+        with pytest.raises(IllegalArgumentError):
+            _ = IntInterval([1, 5]) & [7, 9]
+        with pytest.raises(IllegalArgumentError):
+            _ = [7, 9] | IntInterval([1, 5])

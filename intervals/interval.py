@@ -319,14 +319,14 @@ def coerce_interval[S: AbstractInterval[Any, Any], R](
             isinstance(arg, (list, tuple, self.type, type(self))) or
             is_infinite(arg)
         ):
-            try:
-                # Intervals are immutable, so one of this class is used as
-                # it is rather than copied.
-                if arg is not None and not isinstance(arg, type(self)):
+            # Intervals are immutable, so one of this class is used as it is
+            # rather than copied.
+            if arg is not None and not isinstance(arg, type(self)):
+                try:
                     arg = type(self)(arg)
-                return func(self, cast('S', arg))
-            except IntervalError:
-                return cast('R', NotImplemented)
+                except IntervalError:
+                    return cast('R', NotImplemented)
+            return func(self, cast('S', arg))
         with contextlib.suppress(ValueError, TypeError, OverflowError):
             arg = type(self)(self.construct(arg))
         # If arg couldn't be converted, the method gets it as it is and
@@ -1281,12 +1281,16 @@ class AbstractInterval[T: Comparable, D]:
         """
         return _subtract(other, self)
 
-    def __and__(
-        self,
-        other: AbstractInterval[T, D],
-    ) -> Self:
+    @coerce_interval
+    def __and__(self, other: Self) -> Self:
         """
         Intersect two connected intervals.
+
+        Like the other operators, it takes anything an interval can be
+        built from, on either side:
+
+            >>> IntInterval([1, 5]) & [2, 9]
+            IntInterval('[2, 5]')
 
         Intervals that only touch have no values in common, so their
         intersection is an empty interval. Check for one with ``.empty`` or
@@ -1305,6 +1309,8 @@ class AbstractInterval[T: Comparable, D]:
                 empty interval intersects with any interval.
 
         """
+        if not isinstance(other, AbstractInterval):
+            return NotImplemented
         # The intersection with an empty interval is empty, wherever its
         # bounds happen to be.
         if self.empty:
@@ -1345,12 +1351,15 @@ class AbstractInterval[T: Comparable, D]:
             step=self._shared_step(other),
         )
 
-    def __or__(
-        self,
-        other: AbstractInterval[T, D],
-    ) -> Self:
+    __rand__ = __and__
+
+    @coerce_interval
+    def __or__(self, other: Self) -> Self:
         """
         Unite two connected intervals.
+
+        Like ``&``, it takes anything an interval can be built from, on
+        either side.
 
         An empty interval adds no values, so it can be united with any
         interval, wherever its bounds are:
@@ -1365,6 +1374,8 @@ class AbstractInterval[T: Comparable, D]:
             IllegalArgumentError: If the intervals are not connected.
 
         """
+        if not isinstance(other, AbstractInterval):
+            return NotImplemented
         if other.empty:
             return self
         if self.empty:
@@ -1395,6 +1406,8 @@ class AbstractInterval[T: Comparable, D]:
             upper_inc=upper_inc,
             step=self._shared_step(other),
         )
+
+    __ror__ = __or__
 
     def is_connected(self, other: AbstractInterval[T, D]) -> bool:
         """
