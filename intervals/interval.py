@@ -1724,31 +1724,6 @@ class DecimalInterval(NumberInterval[Decimal, Decimal]):
     type = Decimal
 
 
-class CharacterInterval(AbstractInterval[str, None]):
-    """An interval of strings."""
-
-    type = str
-
-    @override
-    def coerce_obj(
-        self, obj: object,
-    ) -> object:
-        """
-        Accept ``obj`` only if it is a string.
-
-        Returns:
-            ``obj``, unchanged.
-
-        Raises:
-            InvalidBoundError: If ``obj`` is not a string.
-
-        """
-        if not isinstance(obj, str):
-            msg = f'Type {obj.__class__.__name__} is not a string.'
-            raise InvalidBoundError(msg)
-        return obj
-
-
 def _written_as_floats(bounds: object) -> bool:
     """
     Return whether the bounds are written with decimal places.
@@ -1784,16 +1759,14 @@ class IntervalFactory:
     """Create an interval of the first type that accepts the bounds."""
 
     interval_classes: ClassVar[list[type[AbstractInterval[Any, Any]]]] = [
-        CharacterInterval,
         IntInterval,
         FloatInterval,
         DecimalInterval,
         DateTimeInterval,
         DateInterval,
     ]
-    #: The classes from_string() tries, in order. Every bound in a string is
-    #: a string, which CharacterInterval always accepts, so it comes last;
-    #: dates come before datetimes, which also parse plain dates.
+    #: The classes from_string() tries, in order. Dates come before
+    #: datetimes, which also parse plain dates.
     string_interval_classes: ClassVar[
         list[type[AbstractInterval[Any, Any]]]
     ] = [
@@ -1801,7 +1774,6 @@ class IntervalFactory:
         FloatInterval,
         DateInterval,
         DateTimeInterval,
-        CharacterInterval,
     ]
 
     def __call__(
@@ -1850,8 +1822,6 @@ class IntervalFactory:
             FloatInterval('[1.5, 2.0]')
             >>> Interval.from_string('[2000-01-01, 2000-02-01)')
             DateInterval('[2000-01-01, 2000-02-01)')
-            >>> Interval.from_string('[a, c]')
-            CharacterInterval('[a, c]')
 
         Returns:
             An interval of the first class in ``string_interval_classes``

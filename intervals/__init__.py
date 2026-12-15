@@ -12,7 +12,6 @@ from .exc import (
 from .interval import (
     AbstractInterval,
     canonicalize,
-    CharacterInterval,
     DateInterval,
     DateTimeInterval,
     DecimalInterval,
@@ -25,7 +24,6 @@ from .interval import (
 
 __all__ = (
     'AbstractInterval',
-    'CharacterInterval',
     'DateInterval',
     'DateTimeInterval',
     'DecimalInterval',

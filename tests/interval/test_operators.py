@@ -6,8 +6,8 @@ import pytest
 from infinity import inf
 
 from intervals import (
-    CharacterInterval,
     DateInterval,
+    DateTimeInterval,
     FloatInterval,
     IllegalArgumentError,
     IntInterval,
@@ -55,7 +55,7 @@ class TestComparisonOperators:
         assert comparison is result
 
     @pytest.mark.parametrize(('interval1', 'interval2'), (
-        (IntInterval([None, None]), CharacterInterval([None, None])),
+        (IntInterval([None, None]), DateInterval([None, None])),
         (IntInterval([1, 2]), FloatInterval([1, 2])),
         (
             DateInterval([date(2000, 1, 1), date(2000, 1, 2)]),
@@ -65,7 +65,7 @@ class TestComparisonOperators:
     def test_eq_is_symmetric_across_types(
         self,
         interval1: IntInterval | DateInterval,
-        interval2: CharacterInterval | FloatInterval | IntInterval,
+        interval2: DateInterval | FloatInterval | IntInterval,
     ) -> None:
         # Regression test for #34: a discrete interval compared to a
         # continuous one raised TypeError instead of returning False.
@@ -344,17 +344,11 @@ class TestContainsValue:
         (2.5, FloatInterval((2.5, 3)), False),
         (2.5, FloatInterval.from_string('[2.5, 3)'), True),
         (date(2000, 1, 1), DateInterval.less_than(date(2000, 1, 2)), True),
-        # Strings in a CharacterInterval used to raise TypeError.
-        ('c', CharacterInterval(['b', 'm']), True),
-        ('m', CharacterInterval(('b', 'm')), False),
-        ('z', CharacterInterval(['b', 'm']), False),
     ))
     def test_value_in_interval(
         self,
         value: object,
-        interval: (
-            IntInterval | FloatInterval | DateInterval | CharacterInterval
-        ),
+        interval: IntInterval | FloatInterval | DateInterval,
         expected: bool,
     ) -> None:
         assert (value in interval) is expected
@@ -471,11 +465,11 @@ class TestNonIntervalOperands:
     @pytest.mark.parametrize('operand', (None, 1))
     @pytest.mark.parametrize('interval', (
         DateInterval.all(),
-        CharacterInterval.all(),
+        DateTimeInterval.all(),
     ))
     def test_not_in_other_types(
         self,
-        interval: DateInterval | CharacterInterval,
+        interval: DateInterval | DateTimeInterval,
         operand: object,
     ) -> None:
         assert operand not in interval
