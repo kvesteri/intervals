@@ -1593,6 +1593,80 @@ class AbstractInterval[T: Comparable, D]:
 
     __ror__ = __or__
 
+    @coerce_argument
+    def overlaps(self, other: Self) -> bool:
+        """
+        Return whether the intervals have a value in common.
+
+        Unlike ``is_connected()``, intervals that only touch don't overlap:
+
+            >>> IntInterval([1, 5]).overlaps([5, 9])
+            True
+            >>> FloatInterval.from_string('[1, 5)').overlaps([5, 9])
+            False
+
+        Returns:
+            ``True`` if some value is in both intervals.
+
+        """
+        return not (self & other).empty
+
+    @coerce_argument
+    def difference(self, other: Self) -> tuple[Self, ...]:
+        """
+        Return the values of this interval that aren't in ``other``.
+
+        The result is a tuple of no, one or two intervals, because taking
+        an interval out of the middle leaves two:
+
+            >>> IntInterval([1, 10]).difference([4, 5])
+            (IntInterval('[1, 4)'), IntInterval('(5, 10]'))
+            >>> IntInterval([1, 10]).difference([5, 20])
+            (IntInterval('[1, 5)'),)
+            >>> IntInterval([1, 10]).difference(IntInterval.all())
+            ()
+
+        ``-`` subtracts values instead: ``[1, 10] - [4, 5]`` is
+        ``[-4, 6]``.
+
+        Returns:
+            The non-empty intervals of the same class, in order, that
+            together hold exactly the values of this interval not in
+            ``other``.
+
+        Raises:
+            IllegalArgumentError: If the intervals have different steps;
+                the values left over wouldn't make up intervals.
+
+        """
+        if self.step != other.step:
+            msg = 'Only intervals with the same step have a difference.'
+            raise IllegalArgumentError(msg)
+        if self.empty or not self.overlaps(other):
+            return () if self.empty else (self,)
+        parts = []
+        if self.lower < other.lower or (
+            self.lower == other.lower and
+            self.lower_inc and not other.lower_inc
+        ):
+            parts.append(self.__class__(
+                [self.lower, other.lower],
+                lower_inc=self.lower_inc,
+                upper_inc=not other.lower_inc,
+                step=self.step,
+            ))
+        if self.upper > other.upper or (
+            self.upper == other.upper and
+            self.upper_inc and not other.upper_inc
+        ):
+            parts.append(self.__class__(
+                [other.upper, self.upper],
+                lower_inc=not other.upper_inc,
+                upper_inc=self.upper_inc,
+                step=self.step,
+            ))
+        return tuple(part for part in parts if not part.empty)
+
     def is_connected(self, other: AbstractInterval[T, D]) -> bool:
         """
         Return whether some, possibly empty, range is in both intervals.

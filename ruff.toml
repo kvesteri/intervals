@@ -45,7 +45,7 @@ ignore = [
 [lint.pylint]
 # An interval has a large public API: its constructors, bounds, operators
 # and properties.
-max-public-methods = 54
+max-public-methods = 56
 
 [lint.flake8-quotes]
 # The code base uses single quotes; docstrings keep double quotes.

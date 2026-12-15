@@ -8,6 +8,7 @@ from intervals import (
     DateInterval,
     DecimalInterval,
     FloatInterval,
+    IllegalArgumentError,
     IntInterval,
 )
 
@@ -120,3 +121,56 @@ class TestIterationAndLength:
             iter(interval)
         with pytest.raises(TypeError):
             len(interval)
+
+
+class TestOverlaps:
+    @pytest.mark.parametrize(('first', 'second', 'result'), (
+        (IntInterval([1, 5]), IntInterval([5, 9]), True),
+        (IntInterval([1, 5]), IntInterval([3, 4]), True),
+        (IntInterval([1, 5]), IntInterval([6, 9]), False),
+        # Connected, as no integer lies between them, but no shared value.
+        (IntInterval.from_string('(1, 2]'), IntInterval([3, 5]), False),
+        (FloatInterval.from_string('[1, 5)'), FloatInterval([5, 9]), False),
+        (FloatInterval([1, 5]), FloatInterval([5, 9]), True),
+        (IntInterval.from_string('[3, 3)'), IntInterval([1, 9]), False),
+        (IntInterval.all(), IntInterval([1, 2]), True),
+    ))
+    def test_overlaps(
+        self,
+        first: IntInterval | FloatInterval,
+        second: IntInterval | FloatInterval,
+        result: bool,
+    ) -> None:
+        assert first.overlaps(second) is result
+        assert second.overlaps(first) is result
+
+    def test_takes_what_an_interval_can_be_built_from(self) -> None:
+        assert IntInterval([1, 5]).overlaps([5, 9])
+        assert IntInterval([1, 5]).overlaps(3)
+
+
+class TestDifference:
+    @pytest.mark.parametrize(('first', 'second', 'parts'), (
+        (IntInterval([1, 10]), [4, 5], ['[1, 4)', '(5, 10]']),
+        (IntInterval([1, 10]), [5, 20], ['[1, 5)']),
+        (IntInterval([1, 10]), [-5, 5], ['(5, 10]']),
+        (IntInterval([1, 10]), [20, 30], ['[1, 10]']),
+        (IntInterval([1, 10]), [1, 10], []),
+        (IntInterval([1, 10]), [None, None], []),
+        (IntInterval([1, 10]), (1, 10), ['[1, 1]', '[10, 10]']),
+        (IntInterval.all(), [1, 2], ['(, 1)', '(2,)']),
+        (IntInterval.from_string('[3, 3)'), [1, 2], []),
+        (FloatInterval([1, 5]), (2, 3), ['[1.0, 2.0]', '[3.0, 5.0]']),
+        (FloatInterval([1, 5]), [1, 3], ['(3.0, 5.0]']),
+    ))
+    def test_difference(
+        self,
+        first: IntInterval | FloatInterval,
+        second: object,
+        parts: list[str],
+    ) -> None:
+        assert [str(part) for part in first.difference(second)] == parts
+
+    def test_different_steps_raise(self) -> None:
+        with pytest.raises(IllegalArgumentError, match='same step'):
+            IntInterval([1, 10]).difference(IntInterval([2, 8], step=2))
