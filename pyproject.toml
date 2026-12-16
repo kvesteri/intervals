@@ -37,7 +37,6 @@ classifiers = [
 [project.optional-dependencies]
 test = [
     "pytest>=2.2.3",
-    "Pygments>=1.2",
     "ruff==0.17.7",
     "mypy>=0.790; platform_python_implementation == 'CPython'",
 ]
